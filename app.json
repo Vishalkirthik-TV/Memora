@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Memora",
+    "slug": "memora",
+    "version": "1.0.0",
+    "scheme": "memora",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.memora.memory",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.memora.memory",
+      "allowBackup": false
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Memora to attach a photo to your memory.",
+          "cameraPermission": "Allow Memora to take a photo for your memory.",
+          "microphonePermission": "Allow Memora to turn your spoken notes into text."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Memora to turn your spoken notes into text.",
+          "speechRecognitionPermission": "Allow Memora to transcribe spoken notes on this device."
+        }
+      ],
+      "expo-notifications",
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Memora to record voice memories.",
+          "enableBackgroundRecording": true,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Memora to take a photo for a memory.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-asset",
+      "./plugins/with-volume-accessibility"
+    ]
+  }
+}
