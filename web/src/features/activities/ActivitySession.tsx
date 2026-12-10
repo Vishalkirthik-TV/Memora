@@ -39,22 +39,22 @@ export default function ActivitySession({ activity, onBack, onComplete }: {
 
   return (
     <section className="mx-auto grid max-w-[860px] gap-5">
-      <button className="inline-flex min-h-12 w-fit items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]" onClick={onBack}>
+      <button className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl px-2.5 text-sm font-semibold tracking-[-0.015em] text-[var(--ink-soft)] transition hover:text-[var(--accent)] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-orange)]" onClick={onBack}>
         <Icon name="back" size={18} /> All activities
       </button>
-      <div className="grid gap-5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:p-8">
+      <div className="grid gap-5 rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[inset_0_1px_0_var(--specular),var(--card-shadow)] sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[var(--accent-pale)] text-[var(--accent)]">
               <Icon name={activity.icon} size={27} />
             </span>
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--ink-faint)]">{activity.category}</span>
-              <h1 className="mb-0 mt-1 text-2xl font-semibold leading-tight text-[var(--ink)]">{activity.title}</h1>
+              <span className="text-[10px] font-bold uppercase tracking-[.1em] text-[var(--ink-faint)]">{activity.category}</span>
+              <h1 className="mb-0 mt-1 text-2xl font-bold leading-tight tracking-[-0.03em] text-[var(--ink)]">{activity.title}</h1>
             </div>
           </div>
           {'speechSynthesis' in window && (
-            <button className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--ink-soft)] hover:border-[var(--accent)] hover:text-[var(--accent)]" onClick={readInstructions}>
+            <button className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--control-border)] bg-[var(--surface-muted)] px-4 text-[13px] font-semibold tracking-[-0.015em] text-[var(--ink)] shadow-[inset_0_1px_0_var(--specular),var(--button-shadow)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] active:scale-[0.97]" onClick={readInstructions}>
               <Icon name="volume" size={17} /> Read instructions
             </button>
           )}

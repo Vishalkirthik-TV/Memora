@@ -30,6 +30,9 @@ const paths: Record<string, ReactNode> = {
   check: <path d="m5 12 4 4L19 6" />,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   refresh: <><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3" /></>,
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8" /></>,
+  arrowUpRight: <><path d="M7 17 17 7" /><path d="M9 7h8v8" /></>,
 };
 
 export type IconName = keyof typeof paths;

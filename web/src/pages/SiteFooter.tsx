@@ -20,7 +20,7 @@ function FooterLink({ href, children, onClick }: FooterLinkProps) {
   return (
     <a
       href={href}
-      className="inline-flex items-center gap-1 text-[13px] leading-[1.5] text-[var(--ink-soft)] transition-colors hover:text-[var(--accent)]"
+      className="inline-flex items-center gap-1.5 text-[13px] font-medium leading-[1.5] text-[var(--ink-soft)] transition-colors hover:text-[var(--accent)]"
       onClick={(event) => {
         if (!onClick) return;
         event.preventDefault();
@@ -34,61 +34,114 @@ function FooterLink({ href, children, onClick }: FooterLinkProps) {
 
 export default function SiteFooter({ onOpenAuth, isAuthenticated, onOpenDashboard }: SiteFooterProps) {
   return (
-    <footer className="w-full bg-[var(--landing-blush)]">
-      <div className="relative w-full overflow-hidden border-t border-[color:color-mix(in_srgb,var(--accent)_12%,transparent)] bg-[var(--landing-cream)] px-[clamp(24px,7vw,100px)] pb-[52px] pt-[55px] max-md:px-[22px] max-md:pb-[34px] max-md:pt-[34px]">
-        <div className="relative z-10 mx-auto grid max-w-[1440px] grid-cols-[.88fr_1.03fr_1fr_1.15fr] gap-x-[clamp(18px,4.8vw,72px)] max-md:grid-cols-2 max-md:gap-x-[17px] max-md:gap-y-7">
-          <div className="flex flex-col items-start gap-[9px] max-md:gap-2">
-            <h2 className="mb-[3px] font-serif text-base font-normal text-[var(--ink)]">Explore</h2>
-            <FooterLink href="#features">Features</FooterLink>
-            <FooterLink href="#how-it-works">How it works</FooterLink>
-            <FooterLink href="#about">About the Neo companion</FooterLink>
-            <FooterLink href="#privacy">Our privacy promise</FooterLink>
-            <FooterLink href="#top">Back to top <Icon name="arrow" size={14} /></FooterLink>
-          </div>
-          <div className="flex flex-col items-start gap-[9px] max-md:gap-2">
-            <h2 className="mb-[3px] font-serif text-base font-normal text-[var(--ink)]">For families</h2>
-            <FooterLink href="#people">People who matter</FooterLink>
-            <FooterLink href="#memories">Memory keeping</FooterLink>
-            {isAuthenticated ? (
-              <FooterLink href="#dashboard" onClick={onOpenDashboard}>Open your space <Icon name="arrow" size={14} /></FooterLink>
-            ) : (
-              <>
-                <FooterLink href="#dashboard" onClick={() => onOpenAuth('login')}>Caregiver sign in <Icon name="arrow" size={14} /></FooterLink>
-                <FooterLink href="#get-started" onClick={() => onOpenAuth('register')}>Create an account <Icon name="arrow" size={14} /></FooterLink>
-              </>
-            )}
-          </div>
-          <div className="flex flex-col items-start gap-[9px] max-md:gap-2">
-            <h2 className="mb-[3px] font-serif text-base font-normal text-[var(--ink)]">NeoMemory</h2>
-            <FooterLink href="#about">About Neo</FooterLink>
-            <FooterLink href="#how-it-works">Designed with care</FooterLink>
-            <FooterLink href="#privacy">Your data, your choice</FooterLink>
-            {!isAuthenticated && <FooterLink href="#get-started" onClick={() => onOpenAuth('register')}>Get started <Icon name="arrow" size={14} /></FooterLink>}
-          </div>
-          <div className="flex flex-col items-start gap-[9px] max-md:gap-2">
-            <h2 className="mb-[3px] font-serif text-base font-normal text-[var(--ink)]">A gentler way to remember</h2>
-            <p className="mb-[3px] max-w-[260px] text-sm leading-[1.7] text-[var(--ink-soft)]">
-              Made for the people, stories, and little details that make a life feel like yours.
+    <footer className="relative w-full overflow-hidden border-t border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
+      {/* Subtle Ambient Orange Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-0 h-[320px] w-[560px] -translate-x-1/2 -translate-y-1/4 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--primary-orange)_16%,transparent),transparent_68%)] blur-2xl"
+      />
+
+      <div className="relative z-10 mx-auto max-w-[1320px] px-5 pt-14 sm:px-8 sm:pt-16">
+        {/* Top Row: Brand Story on Left + 3 Uppercase Link Columns on Right */}
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.15fr_1.85fr] lg:gap-16">
+          <div className="flex flex-col items-start">
+            <BrandLogo className="footer-brand" />
+            <p className="mb-0 mt-4 max-w-[300px] text-[13px] leading-[1.7] text-[var(--ink-soft)]">
+              Made for the people, stories, and small details that make a life feel familiar and close.
             </p>
-            <a
-              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--accent)]"
-              href={isAuthenticated ? '#dashboard' : '#get-started'}
-              onClick={(event) => {
-                event.preventDefault();
-                if (isAuthenticated) onOpenDashboard();
-                else onOpenAuth('register');
-              }}
-            >
-              {isAuthenticated ? 'Open your space' : 'Keep what matters close'} <Icon name="arrow" size={15} />
-            </a>
+            <div className="mt-5 border-l-2 border-[var(--accent)] pl-3">
+              <a
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.015em] text-[var(--accent)] transition hover:opacity-80"
+                href={isAuthenticated ? '#dashboard' : '#get-started'}
+                onClick={(event) => {
+                  event.preventDefault();
+                  if (isAuthenticated) onOpenDashboard();
+                  else onOpenAuth('register');
+                }}
+              >
+                {isAuthenticated ? 'Open your space' : 'Keep what matters close'}
+                <Icon name="arrow" size={14} />
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            <div className="flex flex-col items-start gap-2.5">
+              <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.11em] text-[var(--ink)]">
+                Explore
+              </h2>
+              <FooterLink href="#features">Care areas</FooterLink>
+              <FooterLink href="#how-it-works">How it works</FooterLink>
+              <FooterLink href="#about">About Neo</FooterLink>
+              <FooterLink href="#privacy">Privacy &amp; FAQ</FooterLink>
+            </div>
+
+            <div className="flex flex-col items-start gap-2.5">
+              <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.11em] text-[var(--ink)]">
+                For Families
+              </h2>
+              <FooterLink href="#people">People who matter</FooterLink>
+              <FooterLink href="#memories">Memory keeping</FooterLink>
+              {isAuthenticated ? (
+                <FooterLink href="#dashboard" onClick={onOpenDashboard}>
+                  Open your space <Icon name="arrow" size={13} />
+                </FooterLink>
+              ) : (
+                <>
+                  <FooterLink href="#dashboard" onClick={() => onOpenAuth('login')}>
+                    Caregiver sign in
+                  </FooterLink>
+                  <FooterLink href="#get-started" onClick={() => onOpenAuth('register')}>
+                    Create account
+                  </FooterLink>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-col items-start gap-2.5">
+              <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.11em] text-[var(--ink)]">
+                NeoMemory
+              </h2>
+              <FooterLink href="#how-it-works">Designed with care</FooterLink>
+              <FooterLink href="#privacy">Your data, your choice</FooterLink>
+              <FooterLink href="#top">
+                Back to top <Icon name="arrow" size={13} />
+              </FooterLink>
+            </div>
           </div>
         </div>
-        <div className="relative z-10 mx-auto mt-[38px] flex max-w-[1440px] items-center justify-between gap-[15px] border-t border-[color:color-mix(in_srgb,var(--accent)_12%,transparent)] pt-[20px] max-md:mt-[28px] max-md:items-end">
-          <BrandLogo className="footer-brand" />
-          <span className="max-w-[250px] text-right text-[11px] text-[color:color-mix(in_srgb,var(--ink-faint)_88%,transparent)]">
-            © {new Date().getFullYear()} NeoMemory. Made with care.
-          </span>
+
+        {/* Middle Divider & Legal Strip */}
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] py-6 text-[12px] text-[var(--ink-faint)]">
+          <span>© {new Date().getFullYear()} NeoMemory. Made with care.</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--green)]" />
+              On-device first
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+              No call recordings
+            </span>
+          </div>
         </div>
+      </div>
+
+      {/* Giant Faded Edge-to-Edge NeoMemory Brand Mark */}
+      <div
+        aria-hidden="true"
+        className="footer-watermark-mask pointer-events-none mx-auto max-w-[1380px] select-none overflow-hidden px-3 pt-2 sm:px-6 sm:pt-4"
+      >
+        <img
+          src="/neomemory-logo.png"
+          alt=""
+          className="brand-image-light block w-full translate-y-[10%] opacity-[0.13]"
+        />
+        <img
+          src="/neomemory-logo-dark.png"
+          alt=""
+          className="brand-image-dark block w-full translate-y-[10%] opacity-[0.16]"
+        />
       </div>
     </footer>
   );
