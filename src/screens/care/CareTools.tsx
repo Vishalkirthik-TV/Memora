@@ -4,14 +4,14 @@ import {
   careSummary, careTimestamp, careTopics, localDay, routineKinds,
   type CareData, type CareTopic, type HelpCard, type Routine, type RoutineKind, type useCare,
 } from '../../features/care';
+import { GroupedCard } from '../../components/ui';
 import { Body, Button, Choice, Choices, Field, Notice, Section } from '../../ui/controls';
 import { useTheme } from '../../ui/theme';
 
 export type CareStore = ReturnType<typeof useCare> & { data: CareData };
 
 function Panel({ children }: { children: React.ReactNode }) {
-  const theme = useTheme();
-  return <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.line }]}>{children}</View>;
+  return <GroupedCard contentStyle={styles.panel}>{children}</GroupedCard>;
 }
 
 function LabeledField({ label, ...props }: React.ComponentProps<typeof Field> & { label: string }) {
@@ -211,7 +211,7 @@ export function CareReport({ data }: { data: CareData }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, borderRadius: 21, gap: 10, padding: 15 },
+  panel: { gap: 10, padding: 15 },
   field: { gap: 6 },
-  label: { fontSize: 17, fontWeight: '700' },
+  label: { fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
 });

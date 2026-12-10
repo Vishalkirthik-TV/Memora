@@ -51,8 +51,8 @@ export function Reveal({ children }: { children: ReactNode }) {
   );
 }
 
-export function ActivityArt({ icon, tone, small, active = false }: {
-  icon: IconName; tone: CareTone; small?: boolean; active?: boolean;
+export function ActivityArt({ icon, tone, small, active = false, bleed = false }: {
+  icon: IconName; tone: CareTone; small?: boolean; active?: boolean; bleed?: boolean;
 }) {
   const theme = useTheme();
   const reduced = useReduceMotion();
@@ -73,15 +73,23 @@ export function ActivityArt({ icon, tone, small, active = false }: {
   const ink = theme[toneInk[tone]];
   return (
     <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={[styles.canvas, small && styles.small, { backgroundColor: theme[tone] }]}>
+      style={[
+        styles.canvas,
+        small && styles.small,
+        bleed && styles.bleed,
+        { backgroundColor: theme[tone] },
+      ]}>
       <View style={[styles.ring, small && styles.smallRing, { borderColor: ink }]} />
       <View style={[styles.dot, { backgroundColor: ink }]} />
       <View style={[styles.spark, { borderColor: ink }]} />
-      <Animated.View style={[styles.orb, small && styles.smallOrb, { backgroundColor: theme.surface },
+      <Animated.View style={[styles.orb, small && styles.smallOrb, {
+        backgroundColor: theme.surface,
+        borderColor: theme.cardBorder,
+      },
         active && !reduced && {
-          transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }],
+          transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) }],
         }]}>
-        <Icon name={icon} size={small ? 31 : 58} color={ink} />
+        <Icon name={icon} size={small ? 26 : 52} color={ink} />
       </Animated.View>
     </View>
   );
@@ -89,14 +97,16 @@ export function ActivityArt({ icon, tone, small, active = false }: {
 
 const styles = StyleSheet.create({
   reveal: { gap: 15 },
-  canvas: { minHeight: 176, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  small: { minHeight: 100, borderRadius: 15 },
-  ring: { position: 'absolute', width: 218, height: 218, borderRadius: 109, borderWidth: 1, opacity: 0.2,
+  canvas: { minHeight: 176, borderRadius: 20, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  small: { minHeight: 90, borderRadius: 14 },
+  bleed: { minHeight: 0, width: '100%', flex: 1, borderRadius: 0 },
+  ring: { position: 'absolute', width: 218, height: 218, borderRadius: 109, borderWidth: 1, opacity: 0.18,
     top: -53, right: -48 },
   smallRing: { width: 126, height: 126, borderRadius: 63, top: -36, right: -23 },
-  dot: { position: 'absolute', top: '25%', left: '20%', width: 8, height: 8, borderRadius: 4, opacity: 0.42 },
-  spark: { position: 'absolute', bottom: '23%', right: '19%', width: 12, height: 12, borderWidth: 1,
-    borderRadius: 3, transform: [{ rotate: '45deg' }], opacity: 0.48 },
-  orb: { width: 105, height: 105, borderRadius: 38, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-7deg' }] },
-  smallOrb: { width: 58, height: 58, borderRadius: 21 },
+  dot: { position: 'absolute', top: '25%', left: '20%', width: 7, height: 7, borderRadius: 3.5, opacity: 0.36 },
+  spark: { position: 'absolute', bottom: '23%', right: '19%', width: 10, height: 10, borderWidth: 1,
+    borderRadius: 5, opacity: 0.4 },
+  orb: { width: 96, height: 96, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center', justifyContent: 'center' },
+  smallOrb: { width: 50, height: 50, borderRadius: 15 },
 });

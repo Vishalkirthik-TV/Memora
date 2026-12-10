@@ -3,7 +3,12 @@ import { BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } f
 import * as Speech from 'expo-speech';
 import { type Entry } from '../../../memory';
 import { type CareActivity, type Routine, type useCare } from '../../features/care';
-import { Body, Button, Choice, Choices, GlassBackdrop, Icon, IconButton, Notice, Section, Title, type IconName } from '../../ui/controls';
+import {
+  SegmentedControl,
+  TactileTopBevel,
+  getTactileShadow,
+} from '../../components/ui';
+import { Body, Button, Icon, IconButton, Notice, Section, Title, type IconName } from '../../ui/controls';
 import { EntryList } from '../../ui/entries';
 import { useTheme } from '../../ui/theme';
 import { ActivityGame, GuidedActivity } from './Activities';
@@ -55,7 +60,10 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
 }) {
   const theme = useTheme();
   const { width, fontScale } = useWindowDimensions();
-  const columns = width >= 370 && fontScale <= 1.2;
+  const columns = width >= 350 && fontScale <= 1.25;
+  const gameRows = columns
+    ? Array.from({ length: Math.ceil(games.length / 2) }, (_, idx) => games.slice(idx * 2, idx * 2 + 2))
+    : games.map(tile => [tile]);
   const [page, setPage] = useState<Page>('Care');
   const [caregiver, setCaregiver] = useState(false);
   const [message, setMessage] = useState('');
@@ -81,40 +89,67 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
     const ink = { sage: theme.peachText, blue: theme.blueText, sand: theme.sandText, lilac: theme.lilacText };
     const background = { sage: theme.peach, blue: theme.blue, sand: theme.sand, lilac: theme.lilac };
     return (
-      <Pressable key={tile.page} accessibilityRole="button" disabled={store.busy} onPress={() => openTile(tile)}
-        style={({ pressed }) => [styles.tile, {
-        backgroundColor: theme.glassSurface, borderColor: theme.glassBorder, opacity: pressed ? 0.75 : 1,
-      }]}>
-        <GlassBackdrop />
-        <View style={[styles.tileIcon, { backgroundColor: background[tile.tone] }]}>
-          <Icon name={tile.icon} color={ink[tile.tone]} />
-        </View>
-        <View style={styles.tileCopy}>
-          <Text style={[styles.tileTitle, { color: theme.text }]}>{tile.page}</Text>
-          <Body>{tile.detail}</Body>
-        </View>
-        <Icon name="chevron-forward" size={16} color={theme.muted} />
-      </Pressable>
+      <View
+        key={tile.page}
+        style={[
+          styles.cardShadow,
+          {
+            backgroundColor: theme.surface,
+            ...getTactileShadow(theme.shadowColor, theme.dark ? 0.2 : 0.08, theme.dark ? 2 : 3),
+          },
+        ]}
+      >
+        <Pressable accessibilityRole="button" disabled={store.busy} onPress={() => openTile(tile)}
+          style={({ pressed }) => [styles.tile, {
+          backgroundColor: theme.surface, borderColor: theme.cardBorder, opacity: pressed ? 0.85 : 1,
+        }]}>
+          <TactileTopBevel color={theme.specular} borderRadius={16} />
+          <View style={[styles.tileIcon, { backgroundColor: background[tile.tone] }]}>
+            <Icon name={tile.icon} color={ink[tile.tone]} />
+          </View>
+          <View style={styles.tileCopy}>
+            <Text style={[styles.tileTitle, { color: theme.text }]}>{tile.page}</Text>
+            <Body>{tile.detail}</Body>
+          </View>
+          <Icon name="chevron-forward" size={16} color={theme.muted} />
+        </Pressable>
+      </View>
     );
   }
 
   function renderActivity(tile: Tile) {
     return (
-      <Pressable key={tile.page} accessibilityRole="button" disabled={store.busy}
-        onPress={() => openTile(tile)} style={({ pressed }) => [
-          styles.activity, columns && styles.column, {
-            backgroundColor: theme.glassSurface, borderColor: theme.glassBorder,
-            transform: [{ scale: pressed ? 0.98 : 1 }],
+      <View
+        key={tile.page}
+        style={[
+          styles.cardShadow,
+          columns && styles.columnCard,
+          {
+            backgroundColor: theme.surface,
+            ...getTactileShadow(theme.shadowColor, theme.dark ? 0.2 : 0.08, theme.dark ? 2 : 3),
           },
-        ]}>
-        <GlassBackdrop />
-        <ActivityArt icon={tile.icon} tone={tile.tone} small />
-        <View style={styles.activityLabel}>
-          <Text style={[styles.tileTitle, styles.titleFlex, { color: theme.text }]}>{tile.page}</Text>
-          <Icon name="chevron-forward" size={15} color={theme.muted} />
-        </View>
-        <Body>{tile.detail}</Body>
-      </Pressable>
+        ]}
+      >
+        <Pressable accessibilityRole="button" disabled={store.busy}
+          onPress={() => openTile(tile)} style={({ pressed }) => [
+            styles.activity, {
+              backgroundColor: theme.surface, borderColor: theme.cardBorder,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
+            },
+          ]}>
+          <View style={styles.activityArt}>
+            <ActivityArt icon={tile.icon} tone={tile.tone} small bleed />
+          </View>
+          <TactileTopBevel color={theme.specular} borderRadius={16} />
+          <View style={styles.activityBody}>
+            <View style={styles.activityLabel}>
+              <Text style={[styles.tileTitle, styles.titleFlex, { color: theme.text }]}>{tile.page}</Text>
+              <Icon name="chevron-forward" size={15} color={theme.muted} />
+            </View>
+            <Body>{tile.detail}</Body>
+          </View>
+        </Pressable>
+      </View>
     );
   }
 
@@ -150,10 +185,15 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
       {page === 'Care' && (
         <>
           {message && <Notice>{message}</Notice>}
-          <Choices>
-            <Choice label="For me" active={!caregiver} onPress={() => setCaregiver(false)} />
-            <Choice label="Caregiver tools" active={caregiver} onPress={() => setCaregiver(true)} />
-          </Choices>
+          <SegmentedControl
+            accessibilityLabel="Care mode"
+            options={[
+              { value: 'activities', label: 'For me' },
+              { value: 'caregiver', label: 'Caregiver tools' },
+            ]}
+            value={caregiver ? 'caregiver' : 'activities'}
+            onChange={val => setCaregiver(val === 'caregiver')}
+          />
           <Reveal key={caregiver ? 'caregiver' : 'activities'}>
             {caregiver ? (
               <>
@@ -162,19 +202,37 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
               </>
             ) : (
               <>
-                <Pressable accessibilityRole="button" disabled={store.busy} onPress={() => openTile(circle)}
-                  style={({ pressed }) => [styles.feature, {
-                    backgroundColor: theme.glassSurface, borderColor: theme.glassBorder, opacity: pressed ? 0.78 : 1,
-                  }]}>
-                  <GlassBackdrop />
-                  <View style={styles.tileCopy}>
-                    <Text style={[styles.featureTitle, { color: theme.peachText }]}>Familiar circle</Text>
-                    <Text style={[styles.featureDetail, { color: theme.peachText }]}>{circle.detail}</Text>
-                  </View>
-                  <View style={styles.featureArt}><ActivityArt icon={circle.icon} tone={circle.tone} small /></View>
-                </Pressable>
+                <View
+                  style={[
+                    styles.cardShadow,
+                    {
+                      backgroundColor: theme.surface,
+                      ...getTactileShadow(theme.shadowColor, theme.dark ? 0.24 : 0.1, theme.dark ? 2 : 3),
+                    },
+                  ]}
+                >
+                  <Pressable accessibilityRole="button" disabled={store.busy} onPress={() => openTile(circle)}
+                    style={({ pressed }) => [styles.feature, {
+                      backgroundColor: theme.surface, borderColor: theme.cardBorder, opacity: pressed ? 0.85 : 1,
+                    }]}>
+                    <View style={styles.featureCopy}>
+                      <Text style={[styles.featureTitle, { color: theme.text }]}>Familiar circle</Text>
+                      <Text style={[styles.featureDetail, { color: theme.muted }]}>{circle.detail}</Text>
+                    </View>
+                    <View style={styles.featureArt}>
+                      <ActivityArt icon={circle.icon} tone={circle.tone} small bleed />
+                    </View>
+                    <TactileTopBevel color={theme.specular} borderRadius={16} />
+                  </Pressable>
+                </View>
                 <Section>Games</Section>
-                <View style={[styles.grid, columns && styles.columns]}>{games.map(renderActivity)}</View>
+                <View style={styles.grid}>
+                  {gameRows.map((row, rowIndex) => (
+                    <View key={rowIndex} style={columns ? styles.gridRow : undefined}>
+                      {row.map(renderActivity)}
+                    </View>
+                  ))}
+                </View>
                 <Section>Quick prompts</Section>
                 {prompts.map(renderTile)}
                 <Section>Take a quiet moment</Section>
@@ -218,19 +276,23 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
 }
 
 const styles = StyleSheet.create({
-  feature: { position: 'relative', overflow: 'hidden', minHeight: 134, padding: 15, gap: 8,
-    borderWidth: 1, borderRadius: 25, flexDirection: 'row', alignItems: 'center' },
-  featureTitle: { fontSize: 25, fontWeight: '700', letterSpacing: -0.5 },
-  featureDetail: { fontSize: 16 },
-  featureArt: { width: 97 },
+  cardShadow: { borderRadius: 16 },
+  feature: { position: 'relative', overflow: 'hidden', minHeight: 112,
+    borderWidth: 1, borderRadius: 16, flexDirection: 'row', alignItems: 'stretch' },
+  featureCopy: { flex: 1, padding: 16, justifyContent: 'center', gap: 4 },
+  featureTitle: { fontSize: 21, fontWeight: '700', letterSpacing: -0.4 },
+  featureDetail: { fontSize: 15, lineHeight: 20 },
+  featureArt: { width: 108, alignSelf: 'stretch' },
   grid: { gap: 10 },
-  columns: { flexDirection: 'row', flexWrap: 'wrap' },
-  activity: { position: 'relative', overflow: 'hidden', padding: 9, gap: 7, borderRadius: 21, borderWidth: 1 },
-  column: { flexBasis: '47%', flexGrow: 1 },
+  gridRow: { flexDirection: 'row', gap: 10 },
+  columnCard: { flex: 1 },
+  activity: { position: 'relative', overflow: 'hidden', flex: 1, borderRadius: 16, borderWidth: 1 },
+  activityArt: { width: '100%', height: 86 },
+  activityBody: { padding: 12, gap: 5 },
   activityLabel: { flexDirection: 'row', gap: 5, alignItems: 'center' },
   titleFlex: { flex: 1 },
   puzzleTitle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tile: { position: 'relative', overflow: 'hidden', minHeight: 76, borderRadius: 21, borderWidth: 1, padding: 13, gap: 12,
+  tile: { position: 'relative', overflow: 'hidden', minHeight: 76, borderRadius: 16, borderWidth: 1, padding: 13, gap: 12,
     flexDirection: 'row', alignItems: 'center' },
   tileIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   tileCopy: { flex: 1, gap: 3 },

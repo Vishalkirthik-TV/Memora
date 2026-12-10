@@ -3,6 +3,7 @@ import { AppState, Image, Platform, StyleSheet, Text, View } from 'react-native'
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { kinds, searchEntries, type Entry, type Kind } from '../../memory';
+import { GroupedCard, SegmentedControl } from '../components/ui';
 import type { Draft } from '../features/library';
 import { Body, Button, Choice, Choices, Field, Notice, Section, Title, VoiceButton, type VoiceControls } from '../ui/controls';
 import { EntryList, entryDate, photoUri } from '../ui/entries';
@@ -158,23 +159,24 @@ export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, 
   return (
     <>
       <Title>Settings</Title>
-      <View style={[styles.settings, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-        <Text style={[styles.label, { color: theme.text }]}>Appearance</Text>
-        <Body>Choose a comfortable display. System follows your phone’s appearance setting.</Body>
-        <Choices>
-          {([
-            ['system', 'System'],
-            ['light', 'Light'],
-            ['dark', 'Dark'],
-          ] as const).map(([mode, label]) => (
-            <Choice key={mode} label={label} active={themeMode === mode}
-              onPress={() => onThemeModeChange(mode)} />
-          ))}
-        </Choices>
+      <GroupedCard
+        header="Appearance"
+        footer="Choose a comfortable display. System follows your phone’s appearance setting."
+        contentStyle={styles.settings}
+      >
+        <SegmentedControl<ThemeMode>
+          accessibilityLabel="Appearance mode"
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+          value={themeMode}
+          onChange={onThemeModeChange}
+        />
         {themeError ? <Notice>{themeError}</Notice> : null}
-      </View>
-      <View style={[styles.settings, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-        <Text style={[styles.label, { color: theme.text }]}>Capture the moment</Text>
+      </GroupedCard>
+      <GroupedCard header="Capture the moment" contentStyle={styles.settings}>
         <Body>{android
           ? 'Enable Memora in Android Accessibility settings. From the home screen or Memora, double-press Volume Up to open Capture the moment and start recording. Press Volume Down to stop; take a photo before stopping to add it. Unlock the phone first.'
           : 'The volume-button capture shortcut is available on Android.'}</Body>
@@ -193,15 +195,15 @@ export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, 
         {android && (speechModelStatus === 'missing' || speechModelStatus === 'unknown') &&
           <Button label={speechModelStatus === 'missing' ? 'Install offline English speech model' : 'Try speech setup'}
             icon="download-outline" variant="secondary" onPress={() => void setupSpeechModel()} />}
-      </View>
+      </GroupedCard>
     </>
   );
 }
 
 const styles = StyleSheet.create({
   formGroup: { gap: 8 },
-  label: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
-  photo: { width: '100%', height: 235, borderRadius: 21 },
+  label: { fontSize: 17, fontWeight: '700', flexShrink: 1, letterSpacing: -0.3 },
+  photo: { width: '100%', height: 235, borderRadius: 16 },
   detail: { fontSize: 20 },
-  settings: { gap: 12, padding: 16, borderRadius: 21, borderWidth: 1 },
+  settings: { gap: 12, padding: 16 },
 });

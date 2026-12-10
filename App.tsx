@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { BlurTargetView } from 'expo-blur';
+import { Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import * as Network from 'expo-network';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { inferNote, type Entry, type Kind } from './memory';
@@ -23,9 +22,10 @@ import { CaptureScreen } from './src/screens/CaptureScreen';
 import { Editor, EntryDetail, Settings } from './src/screens/EntryScreens';
 import { Today } from './src/screens/Today';
 import { Care } from './src/screens/care/Care';
-import { Button, GlassTargetContext, Icon, IconButton, Notice, Title } from './src/ui/controls';
+import { Button, IconButton, Notice, Title } from './src/ui/controls';
+import { LaunchSplash } from './src/ui/LaunchSplash';
 import { TabBar, type Tab } from './src/ui/navigation';
-import { ThemeProvider, useTheme, type ThemeMode } from './src/ui/theme';
+import { ThemeProvider, useTheme } from './src/ui/theme';
 
 type Route = { name: 'tabs' } | { name: 'capture' } | { name: 'editor'; draft: Draft } |
   { name: 'entry'; entry: Entry } | { name: 'settings' } | { name: 'profile' } | { name: 'account' };
@@ -36,6 +36,7 @@ function Memora() {
   const theme = useTheme();
   const [tab, setTab] = useState<Tab>('Today');
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
+  const [launchDone, setLaunchDone] = useState(false);
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Kind>();
@@ -68,7 +69,6 @@ function Memora() {
   const pendingCaptureStop = useRef(false);
   const lastCaptureUrl = useRef<{ action: CaptureAction; at: number } | undefined>(undefined);
   const scroll = useRef<ScrollView>(null);
-  const glassTarget = useRef<View>(null);
   const scrollToTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: false }), []);
 
   useEffect(() => {
@@ -546,13 +546,10 @@ function Memora() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.background }]}>
-      <BlurTargetView ref={glassTarget} pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]}>
-        <View style={[styles.ambientOrb, styles.ambientOrbWarm, { backgroundColor: theme.glassGlow }]} />
-        <View style={[styles.ambientOrb, styles.ambientOrbCool, { backgroundColor: theme.glassGlowCool }]} />
-      </BlurTargetView>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
-      <GlassTargetContext.Provider value={glassTarget}>
+      <StatusBar
+        barStyle={theme.dark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.frame}>
         <View style={styles.topBar}>
           {inTabs ? (
@@ -660,7 +657,13 @@ function Memora() {
         </ScrollView>
         {library.ready && inTabs && <TabBar tab={tab} onSelect={openTab} disabled={voiceActive} />}
       </KeyboardAvoidingView>
-      </GlassTargetContext.Provider>
+      {!launchDone && (
+        <LaunchSplash
+          dark={theme.dark}
+          ready={library.ready || Boolean(message)}
+          onFinish={() => setLaunchDone(true)}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -671,14 +674,11 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  ambientOrb: { position: 'absolute', borderRadius: 999 },
-  ambientOrbWarm: { width: 280, height: 280, top: 80, right: -135 },
-  ambientOrbCool: { width: 240, height: 240, left: -135, bottom: 110 },
   frame: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  topBar: { minHeight: 65, paddingHorizontal: 20, flexDirection: 'row',
+  topBar: { minHeight: 56, paddingHorizontal: 18, flexDirection: 'row',
     justifyContent: 'space-between', alignItems: 'center' },
-  logoPlate: { height: 48, justifyContent: 'center' },
-  brandLogo: { width: 150, height: 45 },
+  logoPlate: { height: 42, justifyContent: 'center' },
+  brandLogo: { width: 132, height: 38 },
   topActions: { flexDirection: 'row', gap: 8 },
-  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 15 },
+  content: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 28, gap: 16 },
 });

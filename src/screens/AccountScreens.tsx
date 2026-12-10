@@ -1,14 +1,29 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  GroupedCard,
+  SegmentedControl,
+  TactileTopBevel,
+  getTactileShadow,
+} from '../components/ui';
 import type { CloudUser, LocalAccount, SyncMetadata } from '../features/cloud';
 import { authenticate } from '../features/cloud';
-import { Body, Button, Choices, Field, GlassBackdrop, Notice, Section, Title } from '../ui/controls';
+import { Body, Button, Field, Notice, Section, Title } from '../ui/controls';
 import { useTheme } from '../ui/theme';
 
 type AuthMode = 'login' | 'register';
-type SyncStatus = 'offline' | 'needs-consent' | 'syncing' | 'synced' | 'error' | 'wrong-account';
+type SyncStatus =
+  | 'offline'
+  | 'needs-consent'
+  | 'syncing'
+  | 'synced'
+  | 'error'
+  | 'wrong-account';
 
-export function AccountScreen({ onAuthenticated, onOffline }: {
+export function AccountScreen({
+  onAuthenticated,
+  onOffline,
+}: {
   onAuthenticated: (account: LocalAccount) => void;
   onOffline: () => void;
 }) {
@@ -37,7 +52,11 @@ export function AccountScreen({ onAuthenticated, onOffline }: {
       const account = await authenticate(mode, { displayName, email, password });
       onAuthenticated(account);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Sign-in could not be completed. Please try again.');
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'Sign-in could not be completed. Please try again.',
+      );
     } finally {
       setBusy(false);
     }
@@ -46,8 +65,12 @@ export function AccountScreen({ onAuthenticated, onOffline }: {
   return (
     <View style={styles.screen}>
       <View style={styles.intro}>
-        <Text style={[styles.eyebrow, { color: theme.accent }]}>YOUR SPACE, YOUR WAY</Text>
-        <Title>{mode === 'login' ? 'Welcome back.' : 'Create your account.'}</Title>
+        <Text style={[styles.eyebrow, { color: theme.accent }]}>
+          YOUR SPACE, YOUR WAY
+        </Text>
+        <Title>
+          {mode === 'login' ? 'Welcome back.' : 'Create your account.'}
+        </Title>
         <Body>
           {mode === 'login'
             ? 'Sign in to keep your people and memories available across your devices.'
@@ -55,67 +78,127 @@ export function AccountScreen({ onAuthenticated, onOffline }: {
         </Body>
       </View>
 
-      <View style={[styles.card, { backgroundColor: theme.glassSurface, borderColor: theme.glassBorder }]}>
-        <GlassBackdrop />
-        <Choices>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'login' }}
-            onPress={() => { setMode('login'); setError(''); }}
-            style={[styles.mode, { backgroundColor: mode === 'login' ? theme.peach : theme.surface, borderColor: theme.line }]}>
-            <Text style={[styles.modeText, { color: mode === 'login' ? theme.peachText : theme.muted }]}>Sign in</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'register' }}
-            onPress={() => { setMode('register'); setError(''); }}
-            style={[styles.mode, { backgroundColor: mode === 'register' ? theme.peach : theme.surface, borderColor: theme.line }]}>
-            <Text style={[styles.modeText, { color: mode === 'register' ? theme.peachText : theme.muted }]}>Create account</Text>
-          </Pressable>
-        </Choices>
+      <GroupedCard contentStyle={styles.cardContent}>
+        <SegmentedControl
+          accessibilityLabel="Account mode"
+          options={[
+            { value: 'login', label: 'Sign in' },
+            { value: 'register', label: 'Create account' },
+          ]}
+          value={mode}
+          onChange={next => {
+            setMode(next);
+            setError('');
+          }}
+        />
 
         {mode === 'register' && (
           <View style={styles.fieldGroup}>
             <Text style={[styles.label, { color: theme.text }]}>Your name</Text>
-            <Field accessibilityLabel="Your name" autoComplete="name" autoCapitalize="words"
-              value={displayName} onChangeText={setDisplayName} maxLength={80} />
+            <Field
+              accessibilityLabel="Your name"
+              autoComplete="name"
+              autoCapitalize="words"
+              value={displayName}
+              onChangeText={setDisplayName}
+              maxLength={80}
+            />
           </View>
         )}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: theme.text }]}>Email address</Text>
-          <Field accessibilityLabel="Email address" autoComplete="email" keyboardType="email-address"
-            autoCapitalize="none" value={email} onChangeText={setEmail} maxLength={254} />
+          <Text style={[styles.label, { color: theme.text }]}>
+            Email address
+          </Text>
+          <Field
+            accessibilityLabel="Email address"
+            autoComplete="email"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
+            maxLength={254}
+          />
         </View>
         <View style={styles.fieldGroup}>
           <Text style={[styles.label, { color: theme.text }]}>Password</Text>
-          <Field accessibilityLabel="Password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            secureTextEntry value={password} onChangeText={setPassword} maxLength={72} />
+          <Field
+            accessibilityLabel="Password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+            maxLength={72}
+          />
           {mode === 'register' && <Body>Use at least 12 characters.</Body>}
         </View>
 
         {mode === 'register' && (
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: cloudConsent }}
-            onPress={() => setCloudConsent(value => !value)} style={styles.consent}>
-            <View style={[styles.checkbox, { borderColor: cloudConsent ? theme.accent : theme.line,
-              backgroundColor: cloudConsent ? theme.accent : theme.surface }]}>
-              {cloudConsent && <Text style={{ color: theme.onAccent, fontWeight: '800' }}>✓</Text>}
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: cloudConsent }}
+            onPress={() => setCloudConsent(value => !value)}
+            style={styles.consent}
+          >
+            <View
+              style={[
+                styles.checkbox,
+                {
+                  borderColor: cloudConsent ? theme.accent : theme.controlBorder,
+                  backgroundColor: cloudConsent ? theme.accent : theme.surfaceSecondary,
+                },
+              ]}
+            >
+              {cloudConsent && (
+                <Text style={{ color: theme.onAccent, fontWeight: '800' }}>✓</Text>
+              )}
             </View>
             <Text style={[styles.consentText, { color: theme.muted }]}>
-              I understand that details I choose to sync are stored in my account’s cloud database.
+              I understand that details I choose to sync are stored in my account’s
+              cloud database.
             </Text>
           </Pressable>
         )}
 
         {error ? <Notice>{error}</Notice> : null}
-        <Button label={busy ? 'Please wait…' : mode === 'login' ? 'Sign in securely' : 'Create my account'}
-          icon="arrow-forward" disabled={busy || !email.trim() || !password} onPress={() => void submit()} />
-        <Button label="Continue offline" icon="phone-portrait-outline" variant="secondary" disabled={busy}
-          onPress={onOffline} />
-      </View>
-      <Body>Your saved details stay on this phone unless you choose to sync them.</Body>
+        <Button
+          label={
+            busy
+              ? 'Please wait…'
+              : mode === 'login'
+                ? 'Sign in securely'
+                : 'Create my account'
+          }
+          icon="arrow-forward"
+          disabled={busy || !email.trim() || !password}
+          onPress={() => void submit()}
+        />
+        <Button
+          label="Continue offline"
+          icon="phone-portrait-outline"
+          variant="secondary"
+          disabled={busy}
+          onPress={onOffline}
+        />
+      </GroupedCard>
+      <Body>
+        Your saved details stay on this phone unless you choose to sync them.
+      </Body>
     </View>
   );
 }
 
 export function ProfileScreen({
-  user, metadata, status, message, busy, hasLocalPhotos, photosConsented,
-  onConnect, onEnablePhotoSync, onSync, onSignOut,
+  user,
+  metadata,
+  status,
+  message,
+  busy,
+  hasLocalPhotos,
+  photosConsented,
+  onConnect,
+  onEnablePhotoSync,
+  onSync,
+  onSignOut,
 }: {
   user?: CloudUser;
   metadata: SyncMetadata;
@@ -138,7 +221,8 @@ export function ProfileScreen({
       ? `Last synced ${new Date(metadata.lastSyncedAt).toLocaleString()}`
       : 'Everything is up to date.',
     error: message || 'Sync could not finish. Your on-device records are safe.',
-    'wrong-account': 'This phone’s records are linked to another account. Sign in to that account to sync them.',
+    'wrong-account':
+      'This phone’s records are linked to another account. Sign in to that account to sync them.',
   };
 
   return (
@@ -146,45 +230,110 @@ export function ProfileScreen({
       <View style={styles.intro}>
         <Text style={[styles.eyebrow, { color: theme.accent }]}>YOUR ACCOUNT</Text>
         <Title>Profile</Title>
-        <Body>Account details and the sync status for your people and memories.</Body>
+        <Body>
+          Account details and the sync status for your people and memories.
+        </Body>
       </View>
-      <View style={[styles.card, { backgroundColor: theme.glassSurface, borderColor: theme.glassBorder }]}>
-        <GlassBackdrop />
-        <View style={[styles.avatar, { backgroundColor: theme.peach }]}>
-          <Text style={[styles.avatarText, { color: theme.peachText }]}>
-            {user?.displayName.trim().charAt(0).toUpperCase() || 'Y'}
-          </Text>
+
+      <View
+        style={[
+          styles.cardShadow,
+          {
+            backgroundColor: theme.surface,
+            ...getTactileShadow(
+              theme.shadowColor,
+              theme.dark ? 0.24 : 0.08,
+              theme.dark ? 2 : 3,
+            ),
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+          ]}
+        >
+          <TactileTopBevel color={theme.specular} borderRadius={16} />
+          <View style={[styles.avatar, { backgroundColor: theme.peach }]}>
+            <Text style={[styles.avatarText, { color: theme.peachText }]}>
+              {user?.displayName.trim().charAt(0).toUpperCase() || 'Y'}
+            </Text>
+          </View>
+          <Section>{user?.displayName || 'Device-only profile'}</Section>
+          <Body>{user?.email || 'No account is connected on this device.'}</Body>
+          {user && (
+            <>
+              <View style={[styles.statusBox, { backgroundColor: theme.peach }]}>
+                <Text style={[styles.statusText, { color: theme.peachText }]}>
+                  {statusText[status]}
+                </Text>
+              </View>
+              {message && status !== 'error' && <Notice>{message}</Notice>}
+              {status === 'wrong-account' ? (
+                <Body>
+                  To protect private details, records won’t be uploaded to a
+                  different account.
+                </Body>
+              ) : (
+                <Button
+                  label={
+                    busy
+                      ? 'Syncing…'
+                      : status === 'needs-consent'
+                        ? 'Choose sync settings'
+                        : 'Sync now'
+                  }
+                  icon="sync-outline"
+                  disabled={busy || status === 'syncing'}
+                  onPress={onSync}
+                />
+              )}
+              {hasLocalPhotos && !photosConsented && status !== 'wrong-account' && (
+                <>
+                  <Body>
+                    Photos stay on this phone unless you separately enable private
+                    photo sync.
+                  </Body>
+                  <Button
+                    label="Choose photo sync"
+                    icon="image-outline"
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={onEnablePhotoSync}
+                  />
+                </>
+              )}
+              {photosConsented && (
+                <Body>
+                  Photo sync is enabled. Photos are stored privately and are only
+                  shared with your signed-in account.
+                </Body>
+              )}
+              <Button
+                label="Sign out on this device"
+                icon="log-out-outline"
+                variant="secondary"
+                disabled={busy}
+                onPress={onSignOut}
+              />
+            </>
+          )}
+          {!user && (
+            <Button
+              label="Sign in or create account"
+              icon="log-in-outline"
+              onPress={onConnect}
+            />
+          )}
         </View>
-        <Section>{user?.displayName || 'Device-only profile'}</Section>
-        <Body>{user?.email || 'No account is connected on this device.'}</Body>
-        {user && (
-          <>
-            <View style={[styles.statusBox, { backgroundColor: theme.peach }]}>
-              <Text style={[styles.statusText, { color: theme.peachText }]}>{statusText[status]}</Text>
-            </View>
-            {message && status !== 'error' && <Notice>{message}</Notice>}
-            {status === 'wrong-account'
-              ? <Body>To protect private details, records won’t be uploaded to a different account.</Body>
-              : <Button label={busy ? 'Syncing…' : status === 'needs-consent' ? 'Choose sync settings' : 'Sync now'}
-                icon="sync-outline" disabled={busy || status === 'syncing'} onPress={onSync} />}
-            {hasLocalPhotos && !photosConsented && status !== 'wrong-account' && (
-              <>
-                <Body>Photos stay on this phone unless you separately enable private photo sync.</Body>
-                <Button label="Choose photo sync" icon="image-outline" variant="secondary"
-                  disabled={busy} onPress={onEnablePhotoSync} />
-              </>
-            )}
-            {photosConsented && (
-              <Body>Photo sync is enabled. Photos are stored privately and are only shared with your signed-in account.</Body>
-            )}
-            <Button label="Sign out on this device" icon="log-out-outline" variant="secondary"
-              disabled={busy} onPress={onSignOut} />
-          </>
-        )}
-        {!user && <Button label="Sign in or create account" icon="log-in-outline" onPress={onConnect} />}
       </View>
+
       {message && !user ? <Notice>{message}</Notice> : null}
-      <Body>Items, reminders, and recordings stay on this phone. Photos stay local unless you enable photo sync.</Body>
+      <Body>
+        Items, reminders, and recordings stay on this phone. Photos stay local
+        unless you enable photo sync.
+      </Body>
     </View>
   );
 }
@@ -193,16 +342,39 @@ const styles = StyleSheet.create({
   screen: { gap: 18 },
   intro: { gap: 8 },
   eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.1 },
-  card: { position: 'relative', overflow: 'hidden', gap: 15, padding: 18, borderWidth: 1, borderRadius: 22 },
-  mode: { minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 16 },
-  modeText: { fontSize: 16, fontWeight: '700' },
+  cardShadow: { borderRadius: 16 },
+  card: {
+    position: 'relative',
+    overflow: 'hidden',
+    gap: 15,
+    padding: 18,
+    borderWidth: 1,
+    borderRadius: 16,
+  },
+  cardContent: {
+    gap: 15,
+    padding: 18,
+  },
   fieldGroup: { gap: 7 },
-  label: { fontSize: 16, fontWeight: '700' },
+  label: { fontSize: 15, fontWeight: '700', letterSpacing: -0.3 },
   consent: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
-  checkbox: { width: 25, height: 25, borderWidth: 2, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderWidth: 1.5,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   consentText: { flex: 1, fontSize: 15, lineHeight: 22 },
-  avatar: { width: 60, height: 60, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatarText: { fontSize: 27, fontWeight: '800' },
-  statusBox: { borderRadius: 14, padding: 13 },
+  statusBox: { borderRadius: 12, padding: 13 },
   statusText: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
 });
