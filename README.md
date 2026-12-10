@@ -1,6 +1,6 @@
-# Memora
+# NeoMemory
 
-Memora is an Expo app for keeping everyday memories close at hand. It stores notes, photos, people, item locations, and reminder details on the phone. It requires no account or API key.
+NeoMemory is an Expo app for keeping everyday memories close at hand, with an optional caregiver website and API. The mobile app continues to store its existing notes, photos, people, item locations, and reminder details locally on the phone. The new website stores its own people and memory details in a shared PostgreSQL account; mobile-to-website sync is not connected yet.
 
 ## Run locally
 
@@ -14,6 +14,40 @@ npm run ios
 ```
 
 After the development build is installed, run `npm start` for subsequent JavaScript changes. Memora uses native speech recognition, camera access, and an Android accessibility service, so use the development build. Run `npm run check` for TypeScript validation.
+
+## Run the caregiver website and API
+
+The web dashboard is a separate Vite app, and the API uses PostgreSQL (Neon works). These services are optional and do not change the mobile app's current local-only storage.
+
+1. Create a Neon project and copy its connection string.
+2. Install the two apps:
+
+   ```sh
+   npm --prefix server install
+   npm --prefix web install
+   ```
+
+3. Copy `server/.env.example` to `server/.env` and set `DATABASE_URL` to the Neon connection string. Keep this file private and out of source control.
+4. Create the tables and start the API:
+
+   ```sh
+   npm --prefix server run db:migrate
+   npm --prefix server run dev
+   ```
+
+5. In another terminal, start the website:
+
+   ```sh
+   npm --prefix web run dev
+   ```
+
+   Open the Vite URL (normally `http://localhost:5173`). Set `WEB_ORIGIN` in `server/.env` if the site uses a different origin. For a deployed frontend, set `VITE_API_URL` to the public API origin before building.
+
+The website requires account creation and clearly asks for consent before saving person or memory details to the cloud database. The API does not accept call recordings or video. The mobile app does not yet sign in to this API or synchronize its local data.
+
+The website also includes all 13 activities from the mobile app: 8 games, 3 quick prompts, and 2 calm activities. Completion history is kept in the current browser only; answers and scores are not saved, and activity history is not synced to the mobile app.
+
+Run `npm --prefix web test` and `npm run web:build` for the website, and `npm --prefix server test` plus `npm run server:check` for the API. A live database connection is required to run migrations or exercise authenticated API routes.
 
 ## Try the main flows
 

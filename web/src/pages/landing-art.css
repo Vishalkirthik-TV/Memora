@@ -1,0 +1,50 @@
+.landing-shell {
+  --landing-blush: #f7ded2;
+  --landing-cream: #fff8f1;
+}
+
+.hero-backdrop {
+  isolation: isolate;
+}
+
+.hero-backdrop::before {
+  position: absolute;
+  z-index: -1;
+  top: -34%;
+  right: -9%;
+  width: min(58vw, 850px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent-pale) 64%, transparent), transparent 69%);
+  content: '';
+  pointer-events: none;
+}
+
+.hero-orbit {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 50%;
+}
+
+.hero-orbit-one { width: 420px; height: 420px; }
+.hero-orbit-two { width: 335px; height: 335px; border-style: dashed; opacity: .7; }
+.person-portrait { background: radial-gradient(circle at 34% 30%, #ffddb6, #eab28c 72%); }
+.garden-stem { transform: rotate(22deg); }
+.garden-stem.stem-two { transform: rotate(-17deg); }
+.garden-bloom { opacity: .65; }
+.privacy-ring { position: absolute; width: 245px; height: 245px; border: 1px solid color-mix(in srgb, var(--green) 24%, transparent); border-radius: 50%; }
+.privacy-ring-two { width: 190px; height: 190px; border-style: dashed; }
+
+:root[data-theme='dark'] .landing-shell {
+  --landing-blush: #332720;
+  --landing-cream: #242321;
+}
+
+:root[data-theme='dark'] .person-memory-card { box-shadow: 0 24px 70px rgb(0 0 0 / 27%); }
+:root[data-theme='dark'] .orbit-note { box-shadow: 0 10px 35px rgb(0 0 0 / 20%); }
+
+@media (max-width: 720px) {
+  .site-brand .brand-image { width: 137px; }
+  .hero-orbit-one { width: min(350px, 90vw); height: min(350px, 90vw); }
+  .hero-orbit-two { width: min(280px, 72vw); height: min(280px, 72vw); }
+}

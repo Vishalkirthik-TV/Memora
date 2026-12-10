@@ -8,6 +8,10 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "check": "tsc --noEmit",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
+    "server:dev": "npm --prefix server run dev",
+    "server:check": "npm --prefix server run check",
     "postinstall": "node ensure-offline-speech.cjs"
   },
   "dependencies": {

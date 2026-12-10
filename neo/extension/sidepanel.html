@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cognitive Memory Engine</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <main class="panel">
+    <header class="header">
+      <h1>Memory Assistant</h1>
+      <span id="capture-badge" class="badge badge-idle">Idle</span>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <span class="label">Backend</span>
+        <span id="ws-status" class="value">Disconnected</span>
+      </div>
+      <div class="row">
+        <span class="label">Video Frames</span>
+        <span id="frame-count" class="value">0</span>
+      </div>
+      <div class="row">
+        <span class="label">Audio Chunks (16kHz PCM)</span>
+        <span id="audio-count" class="value">0</span>
+      </div>
+      <p id="error-msg" class="error" hidden></p>
+    </section>
+
+    <details class="card telemetry-details">
+      <summary class="telemetry-summary">Under the Hood (100% Local)</summary>
+      <div class="telemetry-body">
+        <div class="row">
+          <span class="label">Mode</span>
+          <span id="telem-mode" class="value">100% LOCAL — NO CLOUD</span>
+        </div>
+        <div class="row">
+          <span class="label">Vision Latency</span>
+          <span id="telem-vision" class="value">—</span>
+        </div>
+        <div class="row">
+          <span class="label">ASR Latency</span>
+          <span id="telem-asr" class="value">—</span>
+        </div>
+        <div class="row">
+          <span class="label">Faces / Self Filtered</span>
+          <span id="telem-faces" class="value">—</span>
+        </div>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button id="new-session-btn" class="btn btn-secondary" type="button">Start Session</button>
+      <button id="preview-btn" class="btn btn-secondary" type="button">Preview Profile</button>
+      <button id="random-fact-btn" class="btn btn-secondary" type="button">Show Random Fact</button>
+      <button id="reminder-btn" class="btn btn-secondary" type="button">Show Reminder</button>
+      <button id="notification-btn" class="btn btn-secondary" type="button">Show Notification</button>
+      <button id="asr-debug-btn" class="btn btn-secondary" type="button">Show ASR Debug</button>
+      <button id="reconnect-btn" class="btn btn-secondary" type="button" hidden>Reconnect Backend</button>
+      <button id="end-btn" class="btn btn-danger" type="button" disabled>End Call</button>
+    </div>
+
+    <video id="capture-video" muted playsinline hidden></video>
+  </main>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

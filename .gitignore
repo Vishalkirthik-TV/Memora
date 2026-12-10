@@ -4,3 +4,9 @@ android/
 ios/
 dist/
 *.tsbuildinfo
+web/node_modules/
+web/dist/
+web/.env.local
+server/node_modules/
+server/dist/
+server/.env
