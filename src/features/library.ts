@@ -55,12 +55,15 @@ export function useLibrary(setMessage: (message: string) => void) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const entriesRef = useRef<Entry[]>([]);
 
   const load = useCallback(async () => {
     setMessage('');
     try {
       const data = await AsyncStorage.getItem(storageKey);
-      setEntries(data ? JSON.parse(data) : []);
+      const loaded = data ? JSON.parse(data) as Entry[] : [];
+      entriesRef.current = loaded;
+      setEntries(loaded);
       setReady(true);
     } catch {
       setMessage('Your saved memories could not be loaded. Please try again.');
@@ -84,10 +87,18 @@ export function useLibrary(setMessage: (message: string) => void) {
     }
   }
 
-  async function updateEntries(next: Entry[]) {
+  const updateEntries = useCallback(async (next: Entry[]) => {
     await AsyncStorage.setItem(storageKey, JSON.stringify(next));
+    entriesRef.current = next;
     setEntries(next);
-  }
+  }, []);
+
+  const replaceFromSync = useCallback(async (merge: (current: Entry[]) => Entry[]) => {
+    const next = merge(entriesRef.current);
+    await AsyncStorage.setItem(storageKey, JSON.stringify(next));
+    entriesRef.current = next;
+    setEntries(next);
+  }, []);
 
   function pickPhoto(camera: boolean) {
     return run(async () => {
@@ -122,7 +133,7 @@ export function useLibrary(setMessage: (message: string) => void) {
         }
         if (draft.audioUri) entry.audio = copyAttachment(draft.audioUri, entry.id + '-voice.m4a');
         if (entry.kind === 'Reminder') Object.assign(entry, await scheduleReminder(entry, draft.delay));
-        await updateEntries([entry, ...entries]);
+        await updateEntries([entry, ...entriesRef.current]);
         return entry;
       } catch (error) {
         if (entry.notificationId) {
@@ -138,14 +149,14 @@ export function useLibrary(setMessage: (message: string) => void) {
   function remove(entry: Entry) {
     return run(async () => {
       if (entry.notificationId) await Notifications.cancelScheduledNotificationAsync(entry.notificationId);
-      await updateEntries(entries.filter(item => item.id !== entry.id));
+      await updateEntries(entriesRef.current.filter(item => item.id !== entry.id));
       removeAttachment(entry.photo);
       removeAttachment(entry.audio);
       return true;
     }, 'This entry could not be deleted. Please try again.');
   }
 
-  return { entries, ready, busy, load, pickPhoto, save, remove };
+  return { entries, ready, busy, load, pickPhoto, save, remove, replaceFromSync };
 }
 
 export function useReminderResponse(ready: boolean, entries: Entry[], onOpen: (entry: Entry) => void) {

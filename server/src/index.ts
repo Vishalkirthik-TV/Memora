@@ -7,7 +7,9 @@ import { config } from './config.js';
 import { pool } from './db.js';
 import authRouter from './routes/auth.js';
 import memoriesRouter from './routes/memories.js';
+import mobileSyncRouter from './routes/mobileSync.js';
 import peopleRouter from './routes/people.js';
+import { PhotoStorageError } from './storage/objectStorage.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -18,7 +20,7 @@ app.use(cors({
   origin: config.webOrigin,
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type'],
+  allowedHeaders: ['Authorization', 'Content-Type', 'X-Photo-Kind', 'X-Photo-Client-Id'],
 }));
 app.use(express.json({ limit: '32kb' }));
 app.use(cookieParser());
@@ -47,6 +49,7 @@ app.get('/api/health', async (_request, response) => {
 app.use('/api/auth', authRouter);
 app.use('/api/people', peopleRouter);
 app.use('/api/memories', memoriesRouter);
+app.use('/api/mobile', mobileSyncRouter);
 
 app.use((_request, response) => {
   response.status(404).json({ error: 'This API route does not exist.' });
@@ -55,6 +58,14 @@ app.use((_request, response) => {
 const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, next) => {
   if (response.headersSent) {
     next(error);
+    return;
+  }
+  if (error instanceof PhotoStorageError) {
+    response.status(error.status).json({ error: error.message });
+    return;
+  }
+  if (typeof error === 'object' && error !== null && 'status' in error && error.status === 413) {
+    response.status(413).json({ error: 'Photos must be 8 MB or smaller.' });
     return;
   }
   console.error('API request failed', error);

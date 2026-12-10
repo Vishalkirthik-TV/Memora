@@ -10,9 +10,17 @@ export function hashSessionToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+export function getSessionToken(request: Parameters<RequestHandler>[0]): string | undefined {
+  const authorization = request.get('authorization');
+  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (bearer) return bearer;
+  const cookie = request.cookies?.[sessionCookieName];
+  return typeof cookie === 'string' ? cookie : undefined;
+}
+
 export const requireAuth: RequestHandler = asyncHandler(async (request, response, next) => {
-  const token = request.cookies?.[sessionCookieName];
-  if (!token || typeof token !== 'string') {
+  const token = getSessionToken(request);
+  if (!token) {
     response.status(401).json({ error: 'Please sign in to continue.' });
     return;
   }

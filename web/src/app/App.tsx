@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError, authApi } from '../api';
 import BrandLogo from '../components/BrandLogo';
 import AuthScreen from '../features/auth/AuthScreen';
@@ -8,7 +8,20 @@ import type { User } from '../types';
 
 type Theme = 'light' | 'dark';
 type AuthMode = 'login' | 'register';
-type Screen = 'landing' | 'auth';
+type Screen = 'landing' | 'auth' | 'dashboard';
+
+function readScreen(): Screen {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/dashboard') return 'dashboard';
+  if (path === '/auth') return 'auth';
+  return 'landing';
+}
+
+function pathForScreen(screen: Screen): string {
+  if (screen === 'dashboard') return '/dashboard';
+  if (screen === 'auth') return '/auth';
+  return '/';
+}
 
 function readTheme(): Theme {
   return localStorage.getItem('neomemory-theme') === 'dark' ? 'dark' : 'light';
@@ -17,7 +30,7 @@ function readTheme(): Theme {
 export default function App() {
   const [theme, setTheme] = useState<Theme>(readTheme);
   const [user, setUser] = useState<User | null>(null);
-  const [screen, setScreen] = useState<Screen>('landing');
+  const [screen, setScreen] = useState<Screen>(readScreen);
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionError, setSessionError] = useState('');
@@ -26,6 +39,22 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('neomemory-theme', theme);
   }, [theme]);
+
+  const navigate = useCallback((next: Screen, replace = false) => {
+    const path = pathForScreen(next);
+    if (window.location.pathname !== path) {
+      if (replace) window.history.replaceState(null, '', path);
+      else window.history.pushState(null, '', path);
+    }
+    setScreen(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const restoreRoute = () => setScreen(readScreen());
+    window.addEventListener('popstate', restoreRoute);
+    return () => window.removeEventListener('popstate', restoreRoute);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -47,20 +76,34 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (checkingSession) return;
+    if (screen === 'dashboard' && !user) navigate('auth', true);
+    else if (screen === 'auth' && user) navigate('dashboard', true);
+  }, [checkingSession, navigate, screen, user]);
+
   function openAuth(mode: AuthMode) {
     setAuthMode(mode);
-    setScreen('auth');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigate('auth');
   }
 
   function updateTheme() {
     setTheme((current) => current === 'light' ? 'dark' : 'light');
   }
 
+  function authenticate(currentUser: User) {
+    setUser(currentUser);
+    navigate('dashboard');
+  }
+
+  function openLanding() {
+    navigate('landing');
+  }
+
   async function signOut() {
     await authApi.logout();
     setUser(null);
-    setScreen('landing');
+    navigate('landing');
   }
 
   if (checkingSession) {
@@ -73,14 +116,15 @@ export default function App() {
     );
   }
 
-  if (user) {
-    return <Dashboard user={user} onSignOut={signOut} theme={theme} onToggleTheme={updateTheme} />;
+  if (user && screen === 'dashboard') {
+    return <Dashboard user={user} onSignOut={signOut} onOpenLanding={openLanding} theme={theme} onToggleTheme={updateTheme} />;
   }
 
   if (screen === 'auth') {
     return (
       <AuthScreen
-        onAuthenticated={setUser}
+        onAuthenticated={authenticate}
+        onOpenLanding={openLanding}
         initialError={sessionError}
         initialMode={authMode}
         theme={theme}
@@ -89,5 +133,11 @@ export default function App() {
     );
   }
 
-  return <LandingPage theme={theme} onToggleTheme={updateTheme} onOpenAuth={openAuth} />;
+  return <LandingPage
+    theme={theme}
+    onToggleTheme={updateTheme}
+    onOpenAuth={openAuth}
+    isAuthenticated={Boolean(user)}
+    onOpenDashboard={() => navigate('dashboard')}
+  />;
 }

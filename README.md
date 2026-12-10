@@ -1,6 +1,6 @@
 # NeoMemory
 
-NeoMemory is an Expo app for keeping everyday memories close at hand, with an optional caregiver website and API. The mobile app continues to store its existing notes, photos, people, item locations, and reminder details locally on the phone. The new website stores its own people and memory details in a shared PostgreSQL account; mobile-to-website sync is not connected yet.
+NeoMemory is an Expo app for keeping everyday memories close at hand, with an optional caregiver website and API. The mobile app stores entries on the phone first. With your consent, people and memories sync through the API; photos can also sync to private Neon Object Storage after a separate opt-in. Items, reminders, and recordings remain on the phone.
 
 ## Run locally
 
@@ -43,7 +43,13 @@ The web dashboard is a separate Vite app, and the API uses PostgreSQL (Neon work
 
    Open the Vite URL (normally `http://localhost:5173`). Set `WEB_ORIGIN` in `server/.env` if the site uses a different origin. For a deployed frontend, set `VITE_API_URL` to the public API origin before building.
 
-The website requires account creation and clearly asks for consent before saving person or memory details to the cloud database. The API does not accept call recordings or video. The mobile app does not yet sign in to this API or synchronize its local data.
+The website requires account creation and clearly asks for consent before saving person or memory details to the cloud database. The mobile app uses the same email/password account, asks separately before syncing people and memories, and requires another explicit choice before uploading photos. Photos are kept in a private Neon Object Storage bucket and shown on the website through short-lived signed URLs. The API does not accept audio recordings or video.
+
+To enable photo sync, create a private Neon Object Storage bucket in a supported Neon project region and create a credential with `storage:read` and `storage:write` scopes. Copy `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` from the Neon Console's **Connect → Storage** panel into `server/.env`, then set `NEON_STORAGE_BUCKET` to the bucket name. Keep the bucket private and never expose these values to the mobile app or website. Neon documents 5 GB of Object Storage on the Free plan. Restart the API after configuring it.
+
+To connect the Android app to the API, set `EXPO_PUBLIC_API_URL` in the project-root `.env` file (for example, `EXPO_PUBLIC_API_URL=http://192.168.1.20:4000`) before starting Expo or rebuilding the development client. Use the API's HTTPS origin in production. For local testing, use `http://10.0.2.2:4000` from the Android emulator, or your computer's LAN IP and API port from a physical phone on the same Wi-Fi network. Do not use `localhost` on a physical phone; it refers to the phone itself. After changing the URL, restart Expo with its cache cleared (`npx expo start --dev-client --clear`). Rebuild/install the Android development client (`npm run android`) when native dependencies or app plugins change. Run `npm --prefix server run db:migrate` after deploying the API and before the first sync to apply all database migrations.
+
+Sign-in tokens are stored in Android SecureStore. The account profile and sync metadata are stored locally; synced people and memories continue to be available offline. Signing out removes the token from this device but does not delete the account or its cloud data.
 
 The website also includes all 13 activities from the mobile app: 8 games, 3 quick prompts, and 2 calm activities. Completion history is kept in the current browser only; answers and scores are not saved, and activity history is not synced to the mobile app.
 
@@ -59,7 +65,7 @@ Run `npm --prefix web test` and `npm run web:build` for the website, and `npm --
 
 Android requires you to enable the accessibility service manually. The volume shortcut works when Memora has an active task and the home screen or Memora is visible; unlock the phone first. Dictation uses the phone’s on-device English speech model and requires Android 13 or later on Android. Typing works without a speech model.
 
-The app also supports looking up people by name and finding items from locations you save. Locked-screen volume shortcuts, continuous camera-based item tracking, and caregiver sync are outside this build.
+The app also supports looking up people by name and finding items from locations you save. Locked-screen volume shortcuts and continuous camera-based item tracking are outside this build.
 
 ## Project references
 

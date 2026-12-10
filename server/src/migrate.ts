@@ -2,8 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { pool } from './db.js';
 
 async function migrate() {
-  const migration = await readFile(new URL('../migrations/001_initial.sql', import.meta.url), 'utf8');
-  await pool.query(migration);
+  for (const migrationName of ['001_initial.sql', '002_mobile_sync.sql', '003_photo_storage.sql']) {
+    const migration = await readFile(new URL(`../migrations/${migrationName}`, import.meta.url), 'utf8');
+    await pool.query(migration);
+  }
   console.info('NeoMemory database schema is ready.');
 }
 

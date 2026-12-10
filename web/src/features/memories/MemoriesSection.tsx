@@ -1,5 +1,6 @@
 import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
+import ImagePreview from '../../components/ImagePreview';
 import type { Memory } from '../../types';
 
 interface MemoriesSectionProps {
@@ -34,7 +35,11 @@ export default function MemoriesSection({ memories, onAdd, onEdit, onDelete }: M
         <div className="memory-list">
           {memories.map((memory, index) => (
             <article className={`memory-row memory-tone-${index % 3}`} key={memory.id}>
-              <span className="memory-row-mark"><Icon name="heart" size={18} /></span>
+              {memory.photoUrl ? (
+                <ImagePreview className="memory-row-photo" src={memory.photoUrl} alt={memory.title} />
+              ) : (
+                <span className="memory-row-mark"><Icon name="heart" size={18} /></span>
+              )}
               <div className="memory-row-copy">
                 <div className="memory-row-meta">
                   <span className="small-kicker">{memory.personName ? `ABOUT ${memory.personName.toUpperCase()}` : 'A PERSONAL NOTE'}</span>

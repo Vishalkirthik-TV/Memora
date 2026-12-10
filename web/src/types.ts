@@ -11,6 +11,7 @@ export interface Person {
   context: string;
   createdAt: string;
   updatedAt: string;
+  photoUrl: string | null;
 }
 
 export interface Memory {
@@ -24,6 +25,7 @@ export interface Memory {
   source: 'manual' | 'suggested';
   createdAt: string;
   updatedAt: string;
+  photoUrl: string | null;
 }
 
 export type PersonInput = Pick<Person, 'name' | 'relationship' | 'context'>;

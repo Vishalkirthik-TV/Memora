@@ -1,5 +1,6 @@
 import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
+import ImagePreview from '../../components/ImagePreview';
 import type { Memory, Person } from '../../types';
 
 interface OverviewProps {
@@ -91,6 +92,9 @@ export default function Overview({
           <div className="memory-preview-grid">
             {memories.map((memory, index) => (
               <article className={`memory-preview memory-tone-${index % 3}`} key={memory.id}>
+                {memory.photoUrl && (
+                  <ImagePreview className="memory-preview-photo" src={memory.photoUrl} alt={memory.title} />
+                )}
                 <span className="memory-spark"><Icon name={index === 0 ? 'heart' : 'spark'} size={17} /></span>
                 <span className="small-kicker">{memory.personName ? `ABOUT ${memory.personName.toUpperCase()}` : 'A PERSONAL NOTE'}</span>
                 <h3>{memory.title}</h3>

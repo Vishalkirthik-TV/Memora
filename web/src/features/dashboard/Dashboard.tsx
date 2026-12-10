@@ -19,11 +19,12 @@ type Modal = { kind: 'person'; person?: Person } | { kind: 'memory'; memory?: Me
 interface DashboardProps {
   user: User;
   onSignOut: () => Promise<void>;
+  onOpenLanding: () => void;
   theme: Theme;
   onToggleTheme: () => void;
 }
 
-export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: DashboardProps) {
+export default function Dashboard({ user, onSignOut, onOpenLanding, theme, onToggleTheme }: DashboardProps) {
   const [section, setSection] = useState<Section>('overview');
   const [people, setPeople] = useState<Person[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -110,7 +111,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Das
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <BrandLogo className="side-brand" />
+        <BrandLogo className="side-brand" onClick={onOpenLanding} />
         <div className="side-caption">YOUR SPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
           <button className={section === 'overview' ? 'selected' : ''} onClick={() => setSection('overview')}>
@@ -144,7 +145,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Das
 
       <main className="dashboard-main">
         <header className="topbar">
-          <BrandLogo className="mobile-brand" />
+          <BrandLogo className="mobile-brand" onClick={onOpenLanding} />
           <div className="breadcrumb">{currentLabel}</div>
           <div className="topbar-actions">
             <button className="theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>

@@ -1,25 +1,84 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from 'react-native';
 
+export type ThemeMode = 'system' | 'light' | 'dark';
+
 const light = {
-  dark: false, background: '#F6F4EE', surface: '#FFFDF8', text: '#202B25', muted: '#526259',
-  accent: '#285746', onAccent: '#FFFFFF', line: '#D8DED5', sage: '#DFEADD', sageText: '#244A3A',
-  sand: '#F2E5D4', sandText: '#624A30', blue: '#E1EAF0', blueText: '#344F61',
-  lilac: '#EEE6F2', lilacText: '#594360', danger: '#973933',
+  dark: false, background: '#F2F2F7', surface: '#FFFFFF', surfaceSecondary: '#F7F7F9',
+  text: '#1C1C1E', muted: '#636366',
+  accent: '#C76132', onAccent: '#FFFFFF', line: 'rgba(0, 0, 0, 0.14)',
+  border: 'rgba(0, 0, 0, 0.14)', specular: 'rgba(255, 255, 255, 0.9)',
+  dangerFill: '#B42318', sage: '#E6EEE4', sageText: '#456B53',
+  peach: '#F7E5DC', peachText: '#8F4728',
+  sand: '#F4E3D8', sandText: '#8F4728', blue: '#E7EEF1', blueText: '#395A68',
+  lilac: '#EEE8F1', lilacText: '#604C6A', danger: '#973933',
 };
 
 const dark: typeof light = {
-  dark: true, background: '#171D19', surface: '#222B24', text: '#F5F3E9', muted: '#B8C8BD',
-  accent: '#B0D8BD', onAccent: '#172A20', line: '#46554B', sage: '#263E31', sageText: '#D0E8D4',
-  sand: '#42372A', sandText: '#F0D7B9', blue: '#293B48', blueText: '#D5E6F2',
-  lilac: '#3C3144', lilacText: '#EDD9F0', danger: '#FFADA7',
+  dark: true, background: '#000000', surface: '#1C1C1E', surfaceSecondary: '#262629',
+  text: '#F2F2F7', muted: '#AEAEB2',
+  accent: '#ED956A', onAccent: '#FFFFFF', line: 'rgba(255, 255, 255, 0.12)',
+  border: 'rgba(255, 255, 255, 0.12)', specular: 'rgba(255, 255, 255, 0.18)',
+  dangerFill: '#A8342A', sage: '#2D3E32', sageText: '#C2DEC9',
+  peach: '#483229', peachText: '#F3C9AE',
+  sand: '#45332A', sandText: '#F3C9AE', blue: '#293941', blueText: '#C9E0E9',
+  lilac: '#3D3342', lilacText: '#E7D7EF', danger: '#FFADA7',
 };
 
-const Theme = createContext(light);
-
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const scheme = useColorScheme();
-  return <Theme.Provider value={scheme === 'dark' ? dark : light}>{children}</Theme.Provider>;
+interface ThemeContextValue {
+  colors: typeof light;
+  mode: ThemeMode;
+  setMode: (mode: ThemeMode) => Promise<void>;
+  error: string;
 }
 
-export const useTheme = () => useContext(Theme);
+const Theme = createContext<ThemeContextValue>({
+  colors: light,
+  mode: 'system',
+  setMode: async () => { throw new Error('Theme settings are not available yet.'); },
+  error: '',
+});
+
+const themeKey = 'memora.theme.v1';
+const validModes = new Set<ThemeMode>(['system', 'light', 'dark']);
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const systemScheme = useColorScheme();
+  const [mode, setModeState] = useState<ThemeMode>('system');
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(themeKey)
+      .then(saved => {
+        if (active && saved && validModes.has(saved as ThemeMode)) setModeState(saved as ThemeMode);
+      })
+      .catch(() => {
+        if (active) setError('Your saved appearance preference could not be loaded.');
+      })
+      .finally(() => {
+        if (active) setReady(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function setMode(next: ThemeMode) {
+    await AsyncStorage.setItem(themeKey, next);
+    setModeState(next);
+    setError('');
+  }
+
+  const effectiveMode = mode === 'system' ? systemScheme : mode;
+  const colors = effectiveMode === 'dark' ? dark : light;
+  const value = useMemo(() => ({ colors, mode, setMode, error }), [colors, mode, error]);
+
+  if (!ready) return null;
+  return <Theme.Provider value={value}>{children}</Theme.Provider>;
+}
+
+export function useTheme() {
+  const { colors, ...preferences } = useContext(Theme);
+  return { ...colors, ...preferences };
+}

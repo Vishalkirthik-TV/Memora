@@ -10,6 +10,7 @@ type Theme = 'light' | 'dark';
 
 interface AuthScreenProps {
   onAuthenticated: (user: User) => void;
+  onOpenLanding: () => void;
   initialError: string;
   initialMode: AuthMode;
   theme: Theme;
@@ -18,6 +19,7 @@ interface AuthScreenProps {
 
 export default function AuthScreen({
   onAuthenticated,
+  onOpenLanding,
   initialError,
   initialMode,
   theme,
@@ -64,7 +66,7 @@ export default function AuthScreen({
   return (
     <main className="auth-page">
       <header className="auth-topbar">
-        <BrandLogo />
+        <BrandLogo onClick={onOpenLanding} />
         <div className="auth-top-actions">
           <span className="auth-top-note">A little more peace of mind</span>
           <button

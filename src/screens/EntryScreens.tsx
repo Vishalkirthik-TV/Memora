@@ -4,9 +4,9 @@ import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { kinds, searchEntries, type Entry, type Kind } from '../../memory';
 import type { Draft } from '../features/library';
-import { Body, Button, Choice, Choices, Field, Section, Title, VoiceButton, type VoiceControls } from '../ui/controls';
+import { Body, Button, Choice, Choices, Field, Notice, Section, Title, VoiceButton, type VoiceControls } from '../ui/controls';
 import { EntryList, entryDate, photoUri } from '../ui/entries';
-import { useTheme } from '../ui/theme';
+import { useTheme, type ThemeMode } from '../ui/theme';
 import { AudioClip } from '../ui/AudioClip';
 
 const labels: Record<Kind, [string, string]> = {
@@ -63,7 +63,7 @@ export function Editor({ draft, onChange, onSave, onPhoto, busy, voice, onTransc
       <View style={styles.formGroup}>
         <Section>Photo</Section>
         {draft.photo && <Image source={{ uri: draft.photo }} accessibilityLabel="Photo to save"
-          style={[styles.photo, { backgroundColor: theme.sage }]} />}
+          style={[styles.photo, { backgroundColor: theme.peach }]} />}
         <Choices>
           <Button label="Take photo" icon="camera-outline" variant="secondary" disabled={disabled} onPress={() => onPhoto(true)} />
           <Button label="Choose photo" icon="images-outline" variant="secondary" disabled={disabled} onPress={() => onPhoto(false)} />
@@ -92,7 +92,7 @@ export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
         <Title>{entry.title}</Title>
       </View>
       {entry.photo && <Image source={{ uri: photoUri(entry.photo) }} accessibilityLabel={'Photo for ' + entry.title}
-        style={[styles.photo, { backgroundColor: theme.sage }]} />}
+        style={[styles.photo, { backgroundColor: theme.peach }]} />}
       {detail && <Text style={[styles.detail, { color: theme.text }]}>{detail}</Text>}
       {entry.audio && <AudioClip uri={photoUri(entry.audio)} disabled={busy} />}
       <Button label="Read aloud" icon="volume-medium-outline" disabled={busy} onPress={async () => {
@@ -114,8 +114,9 @@ export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
   );
 }
 
-export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech }: {
+export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, themeMode, onThemeModeChange, themeError }: {
   android: boolean; onOpenVolumeSettings: () => void; onSetupOfflineSpeech: () => void | Promise<void>;
+  themeMode: ThemeMode; onThemeModeChange: (mode: ThemeMode) => void; themeError: string;
 }) {
   const theme = useTheme();
   const [speechModelStatus, setSpeechModelStatus] = useState<
@@ -157,6 +158,21 @@ export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech }
   return (
     <>
       <Title>Settings</Title>
+      <View style={[styles.settings, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.label, { color: theme.text }]}>Appearance</Text>
+        <Body>Choose a comfortable display. System follows your phone’s appearance setting.</Body>
+        <Choices>
+          {([
+            ['system', 'System'],
+            ['light', 'Light'],
+            ['dark', 'Dark'],
+          ] as const).map(([mode, label]) => (
+            <Choice key={mode} label={label} active={themeMode === mode}
+              onPress={() => onThemeModeChange(mode)} />
+          ))}
+        </Choices>
+        {themeError ? <Notice>{themeError}</Notice> : null}
+      </View>
       <View style={[styles.settings, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <Text style={[styles.label, { color: theme.text }]}>Capture the moment</Text>
         <Body>{android

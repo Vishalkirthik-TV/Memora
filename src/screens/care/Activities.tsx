@@ -105,7 +105,7 @@ export function ActivityGame({ game, busy, onComplete }: {
                 <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected }}
                   disabled={correct || busy} onPress={() => setAnswer(option)} style={({ pressed }) => [
                     styles.option, useTiles && styles.tile, {
-                      backgroundColor: selected ? (correct ? theme.sage : theme.sand) : theme.surface,
+                      backgroundColor: selected ? (correct ? theme.peach : theme.sand) : theme.surface,
                       borderColor: selected ? theme.accent : theme.line, opacity: pressed ? 0.76 : 1,
                     },
                   ]}>
@@ -160,12 +160,12 @@ export function GuidedActivity({ name, busy, onComplete }: {
       {!begun && <Choices>{[60, 180].map(seconds => <Choice key={seconds}
         label={seconds === 60 ? '1 minute' : '3 minutes'} active={duration === seconds}
         onPress={() => { setDuration(seconds); setRemaining(seconds); }} />)}</Choices>}
-      <View style={[styles.prompt, { backgroundColor: theme.sage }]}>
+      <View style={[styles.prompt, { backgroundColor: theme.peach }]}>
         <ActivityArt icon={name === 'Quiet pause' ? 'moon-outline' : 'body-outline'} tone="sage" active={Boolean(until)} />
         <Reveal key={remaining ? step : 'finished'}>
           <Section>{remaining ? steps[step] : 'Take your time before moving on.'}</Section>
         </Reveal>
-        <Text accessibilityLabel={remaining + ' seconds remaining'} style={[styles.time, { color: theme.sageText }]}>
+        <Text accessibilityLabel={remaining + ' seconds remaining'} style={[styles.time, { color: theme.peachText }]}>
           {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
         </Text>
       </View>

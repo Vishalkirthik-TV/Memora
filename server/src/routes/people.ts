@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { pool } from '../db.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { requireAuth } from '../middleware/auth.js';
+import { attachPhotoUrls, deletePhoto } from '../storage/objectStorage.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -23,15 +24,16 @@ const personUpdateSchema = z.object({
 const idSchema = z.string().uuid();
 
 router.get('/', asyncHandler(async (request, response) => {
-  const result = await pool.query(
+  const result = await pool.query<{ id: string; name: string; relationship: string; context: string;
+    createdAt: Date; updatedAt: Date; photoKey: string | null }>(
     `SELECT id, name, relationship, context,
-            created_at AS "createdAt", updated_at AS "updatedAt"
+            created_at AS "createdAt", updated_at AS "updatedAt", photo_key AS "photoKey"
      FROM people
      WHERE user_id = $1
      ORDER BY name ASC`,
     [request.authUser!.id],
   );
-  response.json({ people: result.rows });
+  response.json({ people: await attachPhotoUrls(result.rows) });
 }));
 
 router.post('/', asyncHandler(async (request, response) => {
@@ -45,10 +47,12 @@ router.post('/', asyncHandler(async (request, response) => {
     `INSERT INTO people (id, user_id, name, relationship, context)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING id, name, relationship, context,
-               created_at AS "createdAt", updated_at AS "updatedAt"`,
+                created_at AS "createdAt", updated_at AS "updatedAt", photo_key AS "photoKey"`,
     [randomUUID(), request.authUser!.id, parsed.data.name, parsed.data.relationship, parsed.data.context],
   );
-  response.status(201).json({ person: result.rows[0] });
+  const person = result.rows[0];
+  if (!person) throw new Error('The saved person could not be loaded.');
+  response.status(201).json({ person: (await attachPhotoUrls([person]))[0] });
 }));
 
 router.patch('/:id', asyncHandler(async (request, response) => {
@@ -67,7 +71,7 @@ router.patch('/:id', asyncHandler(async (request, response) => {
          updated_at = now()
      WHERE id = $1 AND user_id = $2
      RETURNING id, name, relationship, context,
-               created_at AS "createdAt", updated_at AS "updatedAt"`,
+               created_at AS "createdAt", updated_at AS "updatedAt", photo_key AS "photoKey"`,
     [
       id.data,
       request.authUser!.id,
@@ -81,7 +85,9 @@ router.patch('/:id', asyncHandler(async (request, response) => {
     response.status(404).json({ error: 'This person could not be found.' });
     return;
   }
-  response.json({ person: result.rows[0] });
+  const person = result.rows[0];
+  if (!person) throw new Error('The updated person could not be loaded.');
+  response.json({ person: (await attachPhotoUrls([person]))[0] });
 }));
 
 router.delete('/:id', asyncHandler(async (request, response) => {
@@ -90,6 +96,16 @@ router.delete('/:id', asyncHandler(async (request, response) => {
     response.status(400).json({ error: 'Invalid person id.' });
     return;
   }
+
+  const existing = await pool.query<{ photoKey: string | null }>(
+    'SELECT photo_key AS "photoKey" FROM people WHERE id = $1 AND user_id = $2',
+    [id.data, request.authUser!.id],
+  );
+  if (!existing.rows[0]) {
+    response.status(404).json({ error: 'This person could not be found.' });
+    return;
+  }
+  if (existing.rows[0].photoKey) await deletePhoto(existing.rows[0].photoKey);
 
   const result = await pool.query(
     'DELETE FROM people WHERE id = $1 AND user_id = $2 RETURNING id',

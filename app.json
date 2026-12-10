@@ -48,7 +48,8 @@
         }
       ],
       "expo-asset",
-      "./plugins/with-volume-accessibility"
+      "./plugins/with-volume-accessibility",
+      "expo-secure-store"
     ]
   }
 }

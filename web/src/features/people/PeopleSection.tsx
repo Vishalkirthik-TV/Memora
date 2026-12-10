@@ -1,5 +1,6 @@
 import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
+import ImagePreview from '../../components/ImagePreview';
 import type { Memory, Person } from '../../types';
 
 interface PeopleSectionProps {
@@ -35,7 +36,11 @@ export default function PeopleSection({ people, memories, onAdd, onEdit, onDelet
         <div className="people-grid">
           {people.map((person, index) => (
             <article className="person-card" key={person.id}>
-              <div className={`person-avatar person-avatar-${index % 4}`}>{person.name.slice(0, 1).toUpperCase()}</div>
+              {person.photoUrl ? (
+                <ImagePreview className="person-avatar person-photo" src={person.photoUrl} alt={person.name} />
+              ) : (
+                <div className={`person-avatar person-avatar-${index % 4}`}>{person.name.slice(0, 1).toUpperCase()}</div>
+              )}
               <div className="person-card-heading">
                 <div>
                   <h2>{person.name}</h2>

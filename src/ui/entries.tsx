@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import type { Entry, Kind } from '../../memory';
-import { Icon, type IconName } from './controls';
+import { GlassBackdrop, Icon, type IconName } from './controls';
 import { useTheme } from './theme';
 
 const kindStyles = {
@@ -27,7 +27,8 @@ export function EntryList({ entries, onOpen, disabled }: {
   const theme = useTheme();
   if (!entries.length) return null;
   return (
-    <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+    <View style={[styles.group, { backgroundColor: theme.glassSurface, borderColor: theme.glassBorder }]}>
+      <GlassBackdrop />
       {entries.map((entry, index) => {
         const { icon, tone, ink } = kindStyles[entry.kind];
         return (

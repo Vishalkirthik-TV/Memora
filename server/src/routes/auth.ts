@@ -1,13 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { Pool, type PoolClient } from 'pg';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { pool } from '../db.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
-import { hashSessionToken, requireAuth, sessionCookieName, sessionDurationMs } from '../middleware/auth.js';
+import { getSessionToken, hashSessionToken, requireAuth, sessionCookieName, sessionDurationMs } from '../middleware/auth.js';
 
 const router = Router();
 const passwordByteLimit = 72;
@@ -76,7 +76,7 @@ function isUniqueViolation(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
 }
 
-router.post('/register', authLimiter, asyncHandler(async (request, response) => {
+async function register(request: Request, response: Response, mobile: boolean) {
   const parsed = registerSchema.safeParse(request.body);
   if (!parsed.success) {
     response.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the information and try again.' });
@@ -107,8 +107,12 @@ router.post('/register', authLimiter, asyncHandler(async (request, response) => 
     await client.query('DELETE FROM sessions WHERE expires_at <= now()');
     const token = await createSession(client, userId);
     await client.query('COMMIT');
-    setSessionCookie(response, token);
-    response.status(201).json({ user: publicUser(user) });
+    if (mobile) {
+      response.status(201).json({ user: publicUser(user), token });
+    } else {
+      setSessionCookie(response, token);
+      response.status(201).json({ user: publicUser(user) });
+    }
   } catch (error) {
     try {
       await client.query('ROLLBACK');
@@ -123,9 +127,12 @@ router.post('/register', authLimiter, asyncHandler(async (request, response) => 
   } finally {
     client.release();
   }
-}));
+}
 
-router.post('/login', authLimiter, asyncHandler(async (request, response) => {
+router.post('/register', authLimiter, asyncHandler(async (request, response) => register(request, response, false)));
+router.post('/mobile/register', authLimiter, asyncHandler(async (request, response) => register(request, response, true)));
+
+async function login(request: Request, response: Response, mobile: boolean) {
   const parsed = loginSchema.safeParse(request.body);
   if (!parsed.success) {
     response.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the information and try again.' });
@@ -151,9 +158,16 @@ router.post('/login', authLimiter, asyncHandler(async (request, response) => {
 
   await pool.query('DELETE FROM sessions WHERE expires_at <= now()');
   const token = await createSession(pool, user.id);
-  setSessionCookie(response, token);
-  response.json({ user: publicUser(user) });
-}));
+  if (mobile) {
+    response.json({ user: publicUser(user), token });
+  } else {
+    setSessionCookie(response, token);
+    response.json({ user: publicUser(user) });
+  }
+}
+
+router.post('/login', authLimiter, asyncHandler(async (request, response) => login(request, response, false)));
+router.post('/mobile/login', authLimiter, asyncHandler(async (request, response) => login(request, response, true)));
 
 router.get('/me', requireAuth, (request, response) => {
   if (!request.authUser) {
@@ -164,8 +178,8 @@ router.get('/me', requireAuth, (request, response) => {
 });
 
 router.post('/logout', asyncHandler(async (request, response) => {
-  const token = request.cookies?.[sessionCookieName];
-  if (typeof token === 'string') {
+  const token = getSessionToken(request);
+  if (token) {
     await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashSessionToken(token)]);
   }
   clearSessionCookie(response);

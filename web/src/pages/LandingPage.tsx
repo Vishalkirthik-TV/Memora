@@ -11,18 +11,23 @@ interface LandingPageProps {
   theme: Theme;
   onToggleTheme: () => void;
   onOpenAuth: (mode: AuthMode) => void;
+  isAuthenticated: boolean;
+  onOpenDashboard: () => void;
 }
 
 const navigation = [
   { href: '#features', label: 'What it helps with' },
   { href: '#how-it-works', label: 'How it works' },
+  { href: '#about', label: 'About Neo' },
   { href: '#privacy', label: 'Privacy' },
 ];
 
 const primaryAction = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[9px] bg-[var(--accent)] px-4 text-[11px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[var(--accent-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
 const secondaryAction = 'inline-flex items-center gap-2 text-[11px] text-[var(--ink-soft)] transition hover:text-[var(--accent)]';
 
-export default function LandingPage({ theme, onToggleTheme, onOpenAuth }: LandingPageProps) {
+export default function LandingPage({
+  theme, onToggleTheme, onOpenAuth, isAuthenticated, onOpenDashboard,
+}: LandingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   function openAuth(mode: AuthMode) {
@@ -30,9 +35,14 @@ export default function LandingPage({ theme, onToggleTheme, onOpenAuth }: Landin
     onOpenAuth(mode);
   }
 
+  function openDashboard() {
+    setMenuOpen(false);
+    onOpenDashboard();
+  }
+
   return (
-    <main className="landing-shell min-h-screen overflow-hidden bg-[var(--page)] text-[var(--ink)]">
-      <header className="relative z-50 mx-auto flex h-[82px] max-w-[1330px] items-center gap-[30px] px-[5.2%] max-md:h-[69px] max-md:gap-2 max-md:px-5">
+    <main id="top" className="landing-shell min-h-screen overflow-hidden bg-[var(--page)] text-[var(--ink)]">
+      <header className="relative z-50 mx-auto flex h-[74px] max-w-[1330px] items-center gap-[30px] px-[5.2%] max-md:h-[64px] max-md:gap-2 max-md:px-5">
         <BrandLogo className="site-brand" />
         <button
           className="hidden h-[35px] w-[35px] place-items-center rounded-full border border-[var(--line)] bg-transparent text-[var(--ink-soft)] hover:border-[var(--accent)] hover:text-[var(--accent)] max-md:ml-0 max-md:grid max-md:order-3"
@@ -57,8 +67,14 @@ export default function LandingPage({ theme, onToggleTheme, onOpenAuth }: Landin
             </a>
           ))}
           <div className="mt-4 flex items-center justify-between gap-2 pt-1 md:hidden">
-            <button className="border-0 bg-transparent text-xs text-[var(--ink-soft)]" onClick={() => openAuth('login')}>Sign in</button>
-            <button className={primaryAction} onClick={() => openAuth('register')}>Get started <Icon name="arrow" size={15} /></button>
+            {isAuthenticated ? (
+              <button className={primaryAction} onClick={openDashboard}>Your space <Icon name="arrow" size={15} /></button>
+            ) : (
+              <>
+                <button className="border-0 bg-transparent text-xs text-[var(--ink-soft)]" onClick={() => openAuth('login')}>Sign in</button>
+                <button className={primaryAction} onClick={() => openAuth('register')}>Get started <Icon name="arrow" size={15} /></button>
+              </>
+            )}
           </div>
         </nav>
         <div className="flex items-center gap-4 max-md:ml-auto max-md:gap-2">
@@ -69,12 +85,20 @@ export default function LandingPage({ theme, onToggleTheme, onOpenAuth }: Landin
           >
             <Icon name={theme === 'light' ? 'moon' : 'sun'} size={17} />
           </button>
-          <button className="border-0 bg-transparent px-1 py-2 text-xs text-[var(--ink-soft)] hover:text-[var(--accent)] max-md:hidden" onClick={() => openAuth('login')}>
-            Sign in
-          </button>
-          <button className={`${primaryAction} min-h-[39px] px-[14px] max-md:hidden`} onClick={() => openAuth('register')}>
-            Get started <Icon name="arrow" size={15} />
-          </button>
+          {isAuthenticated ? (
+            <button className={`${primaryAction} min-h-[39px] px-[14px]`} onClick={openDashboard}>
+              Your space <Icon name="arrow" size={15} />
+            </button>
+          ) : (
+            <>
+              <button className="border-0 bg-transparent px-1 py-2 text-xs text-[var(--ink-soft)] hover:text-[var(--accent)] max-md:hidden" onClick={() => openAuth('login')}>
+                Sign in
+              </button>
+              <button className={`${primaryAction} min-h-[39px] px-[14px] max-md:hidden`} onClick={() => openAuth('register')}>
+                Get started <Icon name="arrow" size={15} />
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -218,6 +242,29 @@ export default function LandingPage({ theme, onToggleTheme, onOpenAuth }: Landin
         </div>
       </section>
 
+      <section className="border-y border-[var(--line)] bg-[var(--surface)] px-[7%] py-[88px] max-md:px-[23px] max-md:py-[66px]" id="about">
+        <div className="mx-auto grid max-w-[1120px] grid-cols-[minmax(0,1.1fr)_minmax(280px,.9fr)] items-center gap-[9%] max-md:grid-cols-1 max-md:gap-7">
+          <div>
+            <span className="text-[11px] font-bold tracking-[.12em] text-[var(--ink-faint)]">A SEPARATE, LOCAL PROTOTYPE</span>
+            <h2 className="mb-4 mt-3 font-serif text-[clamp(36px,4vw,50px)] font-normal leading-[1.08] tracking-[-.04em]">
+              Meet the <em className="font-normal text-[var(--accent)]">Neo companion.</em>
+            </h2>
+            <p className="max-w-[620px] text-[15px] leading-[1.8] text-[var(--ink-soft)]">
+              Neo is an experimental browser extension that can show familiar-person cues and caregiver-approved reminders during a video call. It is a separate local demo, not a feature of this NeoMemory cloud account.
+            </p>
+          </div>
+          <aside className="rounded-[15px] border border-[var(--line)] bg-[var(--surface-tint)] p-6 max-md:p-5">
+            <h3 className="mb-3 font-serif text-[21px] font-normal">How the demo works</h3>
+            <p className="text-[14px] leading-[1.75] text-[var(--ink-soft)]">
+              When someone chooses to start it, the prototype sends live call audio and video from the selected browser tab to a local engine running on that same computer. It is not sent to the NeoMemory cloud account.
+            </p>
+            <p className="mb-0 mt-3 text-[13px] font-semibold leading-[1.65] text-[var(--accent)]">
+              This is a research demo, not a medical device. Only use it when everyone on the call has been informed and agrees.
+            </p>
+          </aside>
+        </div>
+      </section>
+
       <section className="mx-auto grid max-w-[1110px] grid-cols-2 items-center gap-[10%] px-[7%] py-[105px] max-md:grid-cols-1 max-md:gap-5 max-md:px-[27px] max-md:py-[70px]" id="privacy">
         <div className="relative grid min-h-[280px] place-items-center max-md:order-2 max-md:min-h-[210px]">
           <div className="privacy-ring privacy-ring-one" />
@@ -251,7 +298,11 @@ export default function LandingPage({ theme, onToggleTheme, onOpenAuth }: Landin
         </button>
       </section>
 
-      <SiteFooter onOpenAuth={openAuth} />
+      <SiteFooter
+        onOpenAuth={openAuth}
+        isAuthenticated={isAuthenticated}
+        onOpenDashboard={openDashboard}
+      />
     </main>
   );
 }

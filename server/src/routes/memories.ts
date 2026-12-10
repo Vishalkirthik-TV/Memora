@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { pool } from '../db.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { requireAuth } from '../middleware/auth.js';
+import { attachPhotoUrls, deletePhoto } from '../storage/objectStorage.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -29,20 +30,23 @@ const memorySelect = `SELECT memories.id, memories.title, memories.detail,
                              people.name AS "personName",
                              memories.status, memories.source,
                              memories.created_at AS "createdAt",
-                             memories.updated_at AS "updatedAt"
+                             memories.updated_at AS "updatedAt",
+                             memories.photo_key AS "photoKey"
                       FROM memories
                       LEFT JOIN people
                         ON people.id = memories.person_id
                        AND people.user_id = memories.user_id`;
 
 router.get('/', asyncHandler(async (request, response) => {
-  const result = await pool.query(
+  const result = await pool.query<{ id: string; title: string; detail: string; triggerPhrase: string;
+    personId: string | null; personName: string | null; status: 'approved' | 'pending';
+    source: 'manual' | 'suggested'; createdAt: Date; updatedAt: Date; photoKey: string | null }>(
     `${memorySelect}
      WHERE memories.user_id = $1
      ORDER BY memories.created_at DESC`,
     [request.authUser!.id],
   );
-  response.json({ memories: result.rows });
+  response.json({ memories: await attachPhotoUrls(result.rows) });
 }));
 
 router.post('/', asyncHandler(async (request, response) => {
@@ -57,7 +61,7 @@ router.post('/', asyncHandler(async (request, response) => {
      VALUES ($1, $2, $3, $4, $5, $6, 'approved', 'manual')
      RETURNING id, title, detail, trigger_phrase AS "triggerPhrase",
                person_id AS "personId", status, source,
-               created_at AS "createdAt", updated_at AS "updatedAt"`,
+               created_at AS "createdAt", updated_at AS "updatedAt", photo_key AS "photoKey"`,
     [
       randomUUID(),
       request.authUser!.id,
@@ -67,7 +71,9 @@ router.post('/', asyncHandler(async (request, response) => {
       parsed.data.triggerPhrase,
     ],
   );
-  response.status(201).json({ memory: { ...result.rows[0], personName: null } });
+  const memory = result.rows[0];
+  if (!memory) throw new Error('The saved memory could not be loaded.');
+  response.status(201).json({ memory: (await attachPhotoUrls([{ ...memory, personName: null }]))[0] });
 }));
 
 router.patch('/:id', asyncHandler(async (request, response) => {
@@ -88,7 +94,7 @@ router.patch('/:id', asyncHandler(async (request, response) => {
      WHERE id = $1 AND user_id = $2
      RETURNING id, title, detail, trigger_phrase AS "triggerPhrase",
                person_id AS "personId", status, source,
-               created_at AS "createdAt", updated_at AS "updatedAt"`,
+               created_at AS "createdAt", updated_at AS "updatedAt", photo_key AS "photoKey"`,
     [
       id.data,
       request.authUser!.id,
@@ -112,7 +118,9 @@ router.patch('/:id', asyncHandler(async (request, response) => {
       [memory.personId, request.authUser!.id],
     )
     : undefined;
-  response.json({ memory: { ...memory, personName: personResult?.rows[0]?.name ?? null } });
+  response.json({
+    memory: (await attachPhotoUrls([{ ...memory, personName: personResult?.rows[0]?.name ?? null }]))[0],
+  });
 }));
 
 router.delete('/:id', asyncHandler(async (request, response) => {
@@ -121,6 +129,16 @@ router.delete('/:id', asyncHandler(async (request, response) => {
     response.status(400).json({ error: 'Invalid memory id.' });
     return;
   }
+
+  const existing = await pool.query<{ photoKey: string | null }>(
+    'SELECT photo_key AS "photoKey" FROM memories WHERE id = $1 AND user_id = $2',
+    [id.data, request.authUser!.id],
+  );
+  if (!existing.rows[0]) {
+    response.status(404).json({ error: 'This memory could not be found.' });
+    return;
+  }
+  if (existing.rows[0].photoKey) await deletePhoto(existing.rows[0].photoKey);
 
   const result = await pool.query(
     'DELETE FROM memories WHERE id = $1 AND user_id = $2 RETURNING id',

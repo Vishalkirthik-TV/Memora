@@ -3,7 +3,7 @@ import { BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } f
 import * as Speech from 'expo-speech';
 import { type Entry } from '../../../memory';
 import { type CareActivity, type Routine, type useCare } from '../../features/care';
-import { Body, Button, Choice, Choices, Icon, IconButton, Notice, Section, Title, type IconName } from '../../ui/controls';
+import { Body, Button, Choice, Choices, GlassBackdrop, Icon, IconButton, Notice, Section, Title, type IconName } from '../../ui/controls';
 import { EntryList } from '../../ui/entries';
 import { useTheme } from '../../ui/theme';
 import { ActivityGame, GuidedActivity } from './Activities';
@@ -78,13 +78,15 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
   }
 
   function renderTile(tile: Tile) {
-    const ink = { sage: theme.sageText, blue: theme.blueText, sand: theme.sandText, lilac: theme.lilacText };
+    const ink = { sage: theme.peachText, blue: theme.blueText, sand: theme.sandText, lilac: theme.lilacText };
+    const background = { sage: theme.peach, blue: theme.blue, sand: theme.sand, lilac: theme.lilac };
     return (
       <Pressable key={tile.page} accessibilityRole="button" disabled={store.busy} onPress={() => openTile(tile)}
         style={({ pressed }) => [styles.tile, {
-        backgroundColor: theme.surface, borderColor: theme.line, opacity: pressed ? 0.75 : 1,
+        backgroundColor: theme.glassSurface, borderColor: theme.glassBorder, opacity: pressed ? 0.75 : 1,
       }]}>
-        <View style={[styles.tileIcon, { backgroundColor: theme[tile.tone] }]}>
+        <GlassBackdrop />
+        <View style={[styles.tileIcon, { backgroundColor: background[tile.tone] }]}>
           <Icon name={tile.icon} color={ink[tile.tone]} />
         </View>
         <View style={styles.tileCopy}>
@@ -101,10 +103,11 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
       <Pressable key={tile.page} accessibilityRole="button" disabled={store.busy}
         onPress={() => openTile(tile)} style={({ pressed }) => [
           styles.activity, columns && styles.column, {
-            backgroundColor: theme.surface, borderColor: theme.line,
+            backgroundColor: theme.glassSurface, borderColor: theme.glassBorder,
             transform: [{ scale: pressed ? 0.98 : 1 }],
           },
         ]}>
+        <GlassBackdrop />
         <ActivityArt icon={tile.icon} tone={tile.tone} small />
         <View style={styles.activityLabel}>
           <Text style={[styles.tileTitle, styles.titleFlex, { color: theme.text }]}>{tile.page}</Text>
@@ -160,10 +163,13 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
             ) : (
               <>
                 <Pressable accessibilityRole="button" disabled={store.busy} onPress={() => openTile(circle)}
-                  style={({ pressed }) => [styles.feature, { backgroundColor: theme.sage, opacity: pressed ? 0.78 : 1 }]}>
+                  style={({ pressed }) => [styles.feature, {
+                    backgroundColor: theme.glassSurface, borderColor: theme.glassBorder, opacity: pressed ? 0.78 : 1,
+                  }]}>
+                  <GlassBackdrop />
                   <View style={styles.tileCopy}>
-                    <Text style={[styles.featureTitle, { color: theme.sageText }]}>Familiar circle</Text>
-                    <Text style={[styles.featureDetail, { color: theme.sageText }]}>{circle.detail}</Text>
+                    <Text style={[styles.featureTitle, { color: theme.peachText }]}>Familiar circle</Text>
+                    <Text style={[styles.featureDetail, { color: theme.peachText }]}>{circle.detail}</Text>
                   </View>
                   <View style={styles.featureArt}><ActivityArt icon={circle.icon} tone={circle.tone} small /></View>
                 </Pressable>
@@ -212,18 +218,19 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
 }
 
 const styles = StyleSheet.create({
-  feature: { minHeight: 134, padding: 15, gap: 8, borderRadius: 25, flexDirection: 'row', alignItems: 'center' },
+  feature: { position: 'relative', overflow: 'hidden', minHeight: 134, padding: 15, gap: 8,
+    borderWidth: 1, borderRadius: 25, flexDirection: 'row', alignItems: 'center' },
   featureTitle: { fontSize: 25, fontWeight: '700', letterSpacing: -0.5 },
   featureDetail: { fontSize: 16 },
   featureArt: { width: 97 },
   grid: { gap: 10 },
   columns: { flexDirection: 'row', flexWrap: 'wrap' },
-  activity: { padding: 9, gap: 7, borderRadius: 21, borderWidth: 1 },
+  activity: { position: 'relative', overflow: 'hidden', padding: 9, gap: 7, borderRadius: 21, borderWidth: 1 },
   column: { flexBasis: '47%', flexGrow: 1 },
   activityLabel: { flexDirection: 'row', gap: 5, alignItems: 'center' },
   titleFlex: { flex: 1 },
   puzzleTitle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tile: { minHeight: 76, borderRadius: 21, borderWidth: 1, padding: 13, gap: 12,
+  tile: { position: 'relative', overflow: 'hidden', minHeight: 76, borderRadius: 21, borderWidth: 1, padding: 13, gap: 12,
     flexDirection: 'row', alignItems: 'center' },
   tileIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   tileCopy: { flex: 1, gap: 3 },
