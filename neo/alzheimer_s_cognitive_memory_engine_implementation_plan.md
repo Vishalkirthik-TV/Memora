@@ -101,7 +101,7 @@ We are building a **100% local, privacy-first Cognitive Memory Engine** that hel
   * **In-Call HUD:** Lightweight **Content Script + Shadow DOM** overlay injected directly over the video call tab (Google Meet / `/demo`), rendering peripheral Dark Smoked Apple Liquid Glass cards without obstructing the caller's face.
   * **Capture & Telemetry Host:** Chrome **Side Panel API** (`chrome.sidePanel`) hosting `tabCapture` media streams, `AudioContext` loopback, and the collapsible "Under the Hood" telemetry panel.
 * **Media Capture:** `chrome.tabCapture.getMediaStreamId()` triggered from the background service worker (capturing remote tab audio only), consumed via `navigator.mediaDevices.getUserMedia()` inside the Side Panel, with `AudioWorklet` streaming 16 kHz mono PCM.
-* `host_permissions`: `http://localhost:8000/*`, `http://127.0.0.1:8000/*` (extension pages are exempt from Chrome's Local Network Access prompt only with host permissions).
+* `host_permissions`: `http://localhost:8080/*`, `http://127.0.0.1:8000/*` (extension pages are exempt from Chrome's Local Network Access prompt only with host permissions).
 * Google Meet only. Zoom / Jitsi are cut.
 
 ### Caregiver dashboard

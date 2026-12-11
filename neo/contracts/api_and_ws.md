@@ -4,7 +4,7 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
 
 ---
 
-## 1. WebSocket Contract (`ws://localhost:8000/ws/session`)
+## 1. WebSocket Contract (`ws://localhost:8080/ws/session`)
 
 ### 1.1 Client -> Server
 
@@ -100,7 +100,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
 
 ---
 
-### 1.3 Speech test (`ws://localhost:8000/ws/asr-test`, T-31)
+### 1.3 Speech test (`ws://localhost:8080/ws/asr-test`, T-31)
 
 Backend of the caregiver dashboard's **Speech test** view (`#/asr-test`). Runs the same streaming ASR + keyword code as `/ws/session`, matching against the keywords of **all** enrolled facts (also sent as ASR hotwords). Test audio and transcripts stay in RAM only: nothing is written to disk or the DB and nothing is logged; disconnecting discards everything. Never used by the extension.
 
@@ -147,7 +147,7 @@ Backend of the caregiver dashboard's **Speech test** view (`#/asr-test`). Runs t
 
 ---
 
-## 2. REST API (`http://localhost:8000`)
+## 2. REST API (`http://localhost:8080`)
 
 **Error shape (all REST endpoints):** non-2xx responses return `{"detail": "Human-readable message"}` (FastAPI default). Codes: `400`/`422` invalid input (e.g. no face detected), `404` unknown id.
 

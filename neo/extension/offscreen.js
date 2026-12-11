@@ -1,4 +1,4 @@
-const WS_URL = "ws://localhost:8000/ws/session";
+const WS_URL = "ws://localhost:8080/ws/session";
 const FRAME_INTERVAL_MS = 125; // ~8 FPS; backend latest-frame-wins prevents lag
 const MAX_VIDEO_WIDTH = 960;
 const JPEG_QUALITY = 0.7;
@@ -76,7 +76,7 @@ function sendToHud(hudMessage) {
     type: "OFFSCREEN_TO_HUD",
     tabId: activeTabId,
     hudMessage,
-  }).catch(() => {});
+  }).catch(() => { });
 }
 
 function sendJson(payload) {
@@ -163,7 +163,7 @@ async function stopCapture() {
     workletNode = null;
   }
   if (audioCtx) {
-    await audioCtx.close().catch(() => {});
+    await audioCtx.close().catch(() => { });
     audioCtx = null;
   }
   if (mediaStream) {
@@ -194,7 +194,7 @@ async function endSession(reason, { notifyBackend = true } = {}) {
     type: "OFFSCREEN_SESSION_ENDED",
     tabId,
     reason,
-  }).catch(() => {});
+  }).catch(() => { });
 }
 
 async function startCapture(streamId, tabId) {
@@ -268,7 +268,7 @@ async function startCapture(streamId, tabId) {
       type: "OFFSCREEN_SESSION_ENDED",
       tabId,
       reason: "capture-error",
-    }).catch(() => {});
+    }).catch(() => { });
   }
 }
 

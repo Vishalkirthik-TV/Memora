@@ -168,13 +168,13 @@ function buildGraphModel(profiles, apiGraph) {
   const selfProfile = profiles.find((p) => p.is_self) || null;
   const others = profiles.filter((p) => p !== selfProfile);
 
-  // 1. Center core node (patient profile or synthetic Anchor core)
+  // 1. Center core node (patient profile or synthetic Neo core)
   const coreId = selfProfile ? selfProfile.id : "__anchor_core__";
   const coreNode = {
     id: coreId,
     kind: selfProfile ? "self" : "core",
-    label: selfProfile ? selfProfile.name : "Anchor",
-    sub: selfProfile ? (selfProfile.relationship || "Patient") : "Memory Core",
+    label: selfProfile ? selfProfile.name : "Neo",
+    sub: selfProfile ? (selfProfile.relationship || "Patient") : "NeoMemory Core",
     profile: selfProfile,
     parentId: null,
     depth: 0,
@@ -190,7 +190,7 @@ function buildGraphModel(profiles, apiGraph) {
     birthDelay: 0,
     img: null,
     imgReady: false,
-    searchText: selfProfile ? `${selfProfile.name} ${selfProfile.relationship} self patient`.toLowerCase() : "anchor core",
+    searchText: selfProfile ? `${selfProfile.name} ${selfProfile.relationship} self patient`.toLowerCase() : "neo neomemory core",
     factCount: selfProfile ? selfProfile.facts.length : 0,
   };
   nodes.push(coreNode);
@@ -865,8 +865,8 @@ async function renderGraph() {
       body.push(
         h("div", { class: "gi-head" },
           h("div", { class: "gi-title-wrap" },
-            h("span", { class: "tag accent" }, "Memory Core"),
-            h("h2", {}, "Anchor"),
+            h("span", { class: "tag accent" }, "NeoMemory Core"),
+            h("h2", {}, "Neo"),
             h("p", { class: "muted small" }, "Local second brain")),
           closeBtn),
         h("p", { class: "gi-copy" },
@@ -1383,9 +1383,9 @@ async function renderGraph() {
 
     // Layer 0: Minimalist depth vignette + subtle pointer spotlight + quiet stardust
     const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.46, 20, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
-    bgGrad.addColorStop(0, "rgba(148, 163, 224, 0.035)");
-    bgGrad.addColorStop(0.55, "rgba(15, 18, 28, 0.02)");
-    bgGrad.addColorStop(1, "rgba(5, 6, 10, 0)");
+    bgGrad.addColorStop(0, "rgba(214, 99, 46, 0.055)");
+    bgGrad.addColorStop(0.55, "rgba(28, 28, 30, 0.03)");
+    bgGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
@@ -1623,8 +1623,8 @@ async function renderGraph() {
         const isCore = n.kind === "core" || n.kind === "self";
         const haloR = r * (isCore ? 1.55 : 1.4) + n.pulseGlow * 12 + (isFocused ? 8 : 0);
         const halo = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, haloR);
-        halo.addColorStop(0, isCore ? "rgba(255, 255, 255, 0.14)" : "rgba(203, 213, 225, 0.09)");
-        halo.addColorStop(0.55, isCore ? "rgba(165, 180, 252, 0.06)" : "rgba(129, 140, 248, 0.03)");
+        halo.addColorStop(0, isCore ? "rgba(237, 149, 106, 0.22)" : "rgba(203, 213, 225, 0.09)");
+        halo.addColorStop(0.55, isCore ? "rgba(214, 99, 46, 0.09)" : "rgba(237, 149, 106, 0.03)");
         halo.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = halo;
         ctx.beginPath();

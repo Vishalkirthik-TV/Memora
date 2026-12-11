@@ -54,18 +54,18 @@
       position: relative;
       overflow: hidden;
       background:
-        linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0.08) 100%),
-        rgba(15, 18, 24, 0.48);
+        linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.08) 100%),
+        rgba(28, 28, 30, 0.72);
       backdrop-filter: blur(32px) saturate(190%);
       -webkit-backdrop-filter: blur(32px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-top-color: rgba(255, 255, 255, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-top-color: rgba(255, 255, 255, 0.32);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.38),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-        0 24px 56px rgba(0, 0, 0, 0.38),
-        0 4px 16px rgba(0, 0, 0, 0.22);
-      color: #ffffff;
+        inset 0 1px 0 rgba(255, 255, 255, 0.26),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+        0 24px 56px rgba(0, 0, 0, 0.45),
+        0 4px 16px rgba(214, 99, 46, 0.08);
+      color: #f2f2f7;
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
     }
 
@@ -125,8 +125,8 @@
       margin-top: 7px;
       border-radius: 50%;
       flex-shrink: 0;
-      background: #fbbf24;
-      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      background: #ed956a;
+      box-shadow: 0 0 12px rgba(214, 99, 46, 0.9);
       animation: cme-dot-breathe 2.8s ease-in-out infinite;
     }
 
@@ -142,7 +142,7 @@
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #fcd34d;
+      color: #ed956a;
     }
 
     .notification-msg {
@@ -227,9 +227,11 @@
       font-weight: 600;
       letter-spacing: 0.02em;
       /* Solid vibrant layer over translucent glass for legibility */
-      background: #272d38;
-      border: 1px solid rgba(255, 255, 255, 0.34);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      background:
+        linear-gradient(180deg, rgba(237, 149, 106, 0.22) 0%, rgba(0, 0, 0, 0.14) 100%),
+        #262629;
+      border: 1px solid rgba(237, 149, 106, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
       color: #ffffff;
     }
 
@@ -292,8 +294,8 @@
       width: 10px;
       height: 10px;
       border-radius: 50%;
-      background: #fbbf24;
-      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      background: #ed956a;
+      box-shadow: 0 0 12px rgba(214, 99, 46, 0.9);
       animation: cme-dot-breathe 2.8s ease-in-out infinite;
     }
 
@@ -357,7 +359,7 @@
     }
 
     .mentioned-name-orange {
-      color: #fb923c;
+      color: #ed956a;
     }
 
     .mentioned-header {
@@ -443,10 +445,10 @@
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.05em;
-      background: rgba(34, 197, 94, 0.22);
-      border: 1px solid rgba(74, 222, 128, 0.35);
-      color: #86efac;
+      letter-spacing: 0.06em;
+      background: rgba(214, 99, 46, 0.22);
+      border: 1px solid rgba(237, 149, 106, 0.42);
+      color: #ed956a;
     }
 
     .telemetry-row {
@@ -472,23 +474,24 @@
 
     .hud-btn {
       appearance: none;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
-      color: rgba(255, 255, 255, 0.88);
+      color: rgba(255, 255, 255, 0.9);
       font-family: inherit;
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 600;
+      letter-spacing: -0.01em;
       padding: 8px 14px;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      transition: background 200ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 200ms ease, border-color 200ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .hud-btn:hover {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.14);
     }
 
     .hud-btn:active {
@@ -496,9 +499,44 @@
       transition: transform 100ms ease-out;
     }
 
+    .hud-btn-end {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.08) 100%),
+        #d6632e;
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+    }
+
+    .hud-btn-end:hover {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(0, 0, 0, 0.06) 100%),
+        #e2713c;
+    }
+
+    .hud-brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #ed956a;
+    }
+
+    .hud-brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ed956a;
+      box-shadow: 0 0 8px rgba(214, 99, 46, 0.9);
+      animation: cme-dot-breathe 2.6s ease-in-out infinite;
+    }
+
     .hud-icon-btn {
       padding: 8px 10px;
-      color: rgba(255, 255, 255, 0.65);
+      color: rgba(255, 255, 255, 0.72);
     }
 
     @keyframes cme-pill-in {
@@ -580,7 +618,7 @@
 
     @media (prefers-reduced-transparency: reduce) {
       .glass {
-        background: rgba(15, 18, 24, 0.92);
+        background: rgba(28, 28, 30, 0.94);
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
       }
@@ -588,7 +626,7 @@
 
     @media (prefers-contrast: more) {
       .glass {
-        background: rgba(10, 12, 16, 0.96);
+        background: rgba(12, 12, 14, 0.96);
         border: 1.5px solid rgba(255, 255, 255, 0.65);
       }
     }
@@ -620,7 +658,7 @@
 
   const modeBadge = document.createElement("span");
   modeBadge.className = "telemetry-badge";
-  modeBadge.textContent = "100% LOCAL — NO CLOUD";
+  modeBadge.textContent = "NEO · 100% LOCAL";
   telemetryDrawer.appendChild(modeBadge);
 
   function makeTelemetryRow(labelText) {
@@ -639,16 +677,22 @@
   const visionVal = makeTelemetryRow("Vision Latency");
   const asrVal = makeTelemetryRow("ASR Latency");
   const facesVal = makeTelemetryRow("Faces / Self Filtered");
-  const wsVal = makeTelemetryRow("Engine Link");
+  const wsVal = makeTelemetryRow("Neo Engine Link");
 
   // Bottom-right control pill
   const controlBar = document.createElement("div");
   controlBar.className = "control-bar glass";
 
+  const neoTag = document.createElement("span");
+  neoTag.className = "hud-brand-pill";
+  const neoDot = document.createElement("span");
+  neoDot.className = "hud-brand-dot";
+  neoTag.append(neoDot, document.createTextNode("Neo"));
+
   const gearBtn = document.createElement("button");
   gearBtn.type = "button";
   gearBtn.className = "hud-btn hud-icon-btn";
-  gearBtn.setAttribute("aria-label", "Toggle Under the Hood telemetry");
+  gearBtn.setAttribute("aria-label", "Toggle Neo Under the Hood telemetry");
   gearBtn.textContent = "⚙";
   gearBtn.addEventListener("click", () => {
     telemetryDrawer.classList.toggle("open");
@@ -656,14 +700,14 @@
 
   const endCallBtn = document.createElement("button");
   endCallBtn.type = "button";
-  endCallBtn.className = "hud-btn";
+  endCallBtn.className = "hud-btn hud-btn-end";
   endCallBtn.textContent = "End Call";
   endCallBtn.addEventListener("click", () => {
     chrome.runtime.sendMessage({ type: "HUD_END_CALL" }).catch(() => {});
     root.classList.remove("visible");
   });
 
-  controlBar.append(gearBtn, endCallBtn);
+  controlBar.append(neoTag, gearBtn, endCallBtn);
   controlsWrap.append(telemetryDrawer, controlBar);
   root.append(notificationsStack, factsStack, mentionedStack, asrDebugPill, controlsWrap);
   shadow.append(style, root);

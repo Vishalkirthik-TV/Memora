@@ -1,4 +1,4 @@
-const WS_URL = "ws://localhost:8000/ws/session";
+const WS_URL = "ws://localhost:8080/ws/session";
 const FRAME_INTERVAL_MS = 125; // ~8 FPS; backend latest-frame-wins prevents lag
 const MAX_VIDEO_WIDTH = 960;
 const JPEG_QUALITY = 0.7;
@@ -86,7 +86,7 @@ async function hydrateAvatars(msg) {
 
 function sendToHud(message) {
   if (!activeTabId) return;
-  chrome.tabs.sendMessage(activeTabId, message).catch(() => {});
+  chrome.tabs.sendMessage(activeTabId, message).catch(() => { });
 }
 
 function setError(message) {
@@ -195,7 +195,7 @@ function connectWebSocket() {
 
   socket.addEventListener("error", () => {
     if (!isCurrent()) return;
-    wsStatusEl.textContent = "Unavailable (localhost:8000)";
+    wsStatusEl.textContent = "Unavailable (localhost:8080)";
     sendToHud({ type: "HUD_UPDATE", payload: null, wsState: "Unavailable" });
     if (mediaStream) reconnectBtn.hidden = false;
   });
@@ -310,7 +310,7 @@ async function startCapture(streamId, tabId = null) {
         .then((tab) => {
           if (sessionLive) sessionUrl = callLocation(tab.url);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     captureBadge.textContent = "Capturing";
@@ -356,7 +356,7 @@ async function stopCapture() {
   }
 
   if (audioCtx) {
-    await audioCtx.close().catch(() => {});
+    await audioCtx.close().catch(() => { });
     audioCtx = null;
   }
 
@@ -405,7 +405,7 @@ newSessionBtn.addEventListener("click", async () => {
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId });
     await chrome.scripting
       .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
-      .catch(() => {});
+      .catch(() => { });
     sendToHud({ type: "HUD_RESET_SESSION" });
     await startCapture(streamId, targetTabId);
   } catch (err) {
@@ -432,7 +432,7 @@ reminderBtn.addEventListener("click", async () => {
 
   await chrome.scripting
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
-    .catch(() => {});
+    .catch(() => { });
 
   let person = {
     profile_id: "reminder-timur",
@@ -450,7 +450,7 @@ reminderBtn.addEventListener("click", async () => {
   };
 
   try {
-    const res = await fetch("http://localhost:8000/api/profiles");
+    const res = await fetch("http://localhost:8080/api/profiles");
     if (res.ok) {
       const profiles = await res.json();
       const timur = profiles.find((p) => p.name?.toLowerCase() === "timur") || profiles.find((p) => !p.is_self);
@@ -466,7 +466,7 @@ reminderBtn.addEventListener("click", async () => {
           initials: timur.name.slice(0, 2).toUpperCase(),
           last_spoken_human: null,
           facts: info.slice(0, 3),
-          photo_urls: (timur.photos || []).slice(0, 6).map((ph) => `http://localhost:8000${ph.url}`),
+          photo_urls: (timur.photos || []).slice(0, 6).map((ph) => `http://localhost:8080${ph.url}`),
           expires_in_ms: 7000,
         };
       }
@@ -509,7 +509,7 @@ notificationBtn.addEventListener("click", async () => {
 
   await chrome.scripting
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
-    .catch(() => {});
+    .catch(() => { });
 
   let notif = {
     id: `debug-notif-${Date.now()}`,
@@ -520,7 +520,7 @@ notificationBtn.addEventListener("click", async () => {
   };
 
   try {
-    const res = await fetch("http://localhost:8000/api/calendar");
+    const res = await fetch("http://localhost:8080/api/calendar");
     if (res.ok) {
       const cal = await res.json();
       if (Array.isArray(cal.today_notifications) && cal.today_notifications.length > 0) {
@@ -556,7 +556,7 @@ asrDebugBtn.addEventListener("click", async () => {
   if (!targetTabId) return;
   await chrome.scripting
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
-    .catch(() => {});
+    .catch(() => { });
   asrDebugVisible = !asrDebugVisible;
   asrDebugBtn.textContent = asrDebugVisible ? "Hide ASR Debug" : "Show ASR Debug";
   sendToHud({ type: "HUD_SET_ASR_DEBUG", enabled: asrDebugVisible });
@@ -573,7 +573,7 @@ previewBtn.addEventListener("click", async () => {
 
   await chrome.scripting
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
-    .catch(() => {});
+    .catch(() => { });
 
   if (mediaStream) {
     sendToHud({ type: "HUD_SHOW_PROFILES" });
@@ -582,12 +582,12 @@ previewBtn.addEventListener("click", async () => {
 
   let avatarUrl = null;
   try {
-    const res = await fetch("http://localhost:8000/api/profiles");
+    const res = await fetch("http://localhost:8080/api/profiles");
     if (res.ok) {
       const profiles = await res.json();
       const first = profiles.find((p) => !p.is_self && p.photos?.length);
       if (first) {
-        avatarUrl = await resolveAvatarDataUrl(`http://localhost:8000${first.photos[0].url}`);
+        avatarUrl = await resolveAvatarDataUrl(`http://localhost:8080${first.photos[0].url}`);
       }
     }
   } catch {
@@ -635,7 +635,7 @@ randomFactBtn.addEventListener("click", async () => {
 
   await chrome.scripting
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
-    .catch(() => {});
+    .catch(() => { });
 
   const fallbackProfiles = [
     {
@@ -663,7 +663,7 @@ randomFactBtn.addEventListener("click", async () => {
 
   let profiles = fallbackProfiles;
   try {
-    const res = await fetch("http://localhost:8000/api/profiles");
+    const res = await fetch("http://localhost:8080/api/profiles");
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) profiles = data;
@@ -688,7 +688,7 @@ randomFactBtn.addEventListener("click", async () => {
   const factText = chosenProfile.facts[Math.floor(Math.random() * chosenProfile.facts.length)].display_text;
   let avatarUrl = null;
   if (chosenProfile.photos?.length) {
-    avatarUrl = await resolveAvatarDataUrl(`http://localhost:8000${chosenProfile.photos[0].url}`);
+    avatarUrl = await resolveAvatarDataUrl(`http://localhost:8080${chosenProfile.photos[0].url}`);
   }
 
   sendToHud({

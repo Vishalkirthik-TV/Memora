@@ -365,7 +365,7 @@ def test_ws_mention_other_person_shows_photos(env):
     m = upd["mentioned_people"][0]
     assert m["name"] == "Laura"
     assert m["relationship"] == "Girlfriend"
-    assert m["photo_urls"] == ["http://localhost:8000/api/photos/lp1"]
+    assert m["photo_urls"] == ["http://localhost:8080/api/photos/lp1"]
 
 
 def test_ws_mention_matches_unique_first_name_but_not_ambiguous(env):

@@ -60,7 +60,7 @@ async function api(path, opts) {
     try {
       const body = await res.json();
       detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-    } catch {}
+    } catch { }
     throw new Error(detail);
   }
   return res.status === 204 ? null : res.json();
@@ -174,8 +174,10 @@ function confirmDialog({ title, body, confirm }) {
 }
 
 function filePicker(label, onFiles, multiple) {
-  const input = h("input", { type: "file", accept: "image/*", multiple, class: "sr-only",
-    onchange: () => { onFiles([...input.files]); input.value = ""; } });
+  const input = h("input", {
+    type: "file", accept: "image/*", multiple, class: "sr-only",
+    onchange: () => { onFiles([...input.files]); input.value = ""; }
+  });
   return h("label", { class: "btn" }, icon("upload"), label, input);
 }
 
@@ -198,7 +200,7 @@ function cameraWidget(onCapture, { guide } = {}, ...extra) {
 
   async function start() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
-      return toast("Camera not available. Open this page via http://localhost:8000/caregiver", true);
+      return toast("Camera not available. Open this page via http://localhost:8080/caregiver", true);
     stopCamera();
     try {
       cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
@@ -208,17 +210,19 @@ function cameraWidget(onCapture, { guide } = {}, ...extra) {
     const video = h("video", { autoplay: true, playsinline: true, muted: true, "aria-label": "Camera preview" });
     video.srcObject = cameraStream;
     const close = () => { box.close(); open.focus(); };
-    const snap = h("button", { type: "button", class: "btn primary", onclick: () => {
-      if (!video.videoWidth) return toast("Camera is still starting, try again", true);
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0);
-      canvas.toBlob((blob) => {
-        if (!blob) return toast("Could not capture photo", true);
-        onCapture(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
-        close();
-      }, "image/jpeg", 0.92);
-    } }, icon("camera"), "Capture");
+    const snap = h("button", {
+      type: "button", class: "btn primary", onclick: () => {
+        if (!video.videoWidth) return toast("Camera is still starting, try again", true);
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        canvas.toBlob((blob) => {
+          if (!blob) return toast("Could not capture photo", true);
+          onCapture(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
+          close();
+        }, "image/jpeg", 0.92);
+      }
+    }, icon("camera"), "Capture");
     box.replaceChildren(
       h("div", { class: "camera-frame" + (guide ? " guide" : "") }, video),
       h("div", { class: "row-actions" }, snap, h("button", { type: "button", class: "btn ghost", onclick: close }, "Cancel")));
@@ -240,7 +244,7 @@ function route() {
   if (!routes[name]) name = "people";
   document.querySelectorAll(".nav a").forEach((a) =>
     a.dataset.route === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  document.title = `${titles[name]} · Anchor`;
+  document.title = `${titles[name]} · NeoMemory`;
   view.replaceChildren();
   view.setAttribute("aria-busy", "true");
   const spin = setTimeout(() => view.replaceChildren(loadingBlock()), 150);   // no flash on fast loads
@@ -279,14 +283,16 @@ function personCard(p) {
     h("p", { class: "meta" }, icon("clock"), lastSpoken(p)),
     p.facts.length
       ? h("ul", { class: "fact-preview", "aria-label": "Facts" },
-          shown.map((f) => h("li", {}, f.display_text)),
-          more > 0 ? h("li", { class: "more" }, `+${more} more`) : null)
+        shown.map((f) => h("li", {}, f.display_text)),
+        more > 0 ? h("li", { class: "more" }, `+${more} more`) : null)
       : h("p", { class: "empty-line" }, "No facts yet"),
     h("footer", { class: "person-foot" },
       h("span", { class: "muted small" },
         `${plural(p.facts.length, "fact")} · ${plural(p.photos.length, "photo")} · ${plural(p.embedding_count, "embedding")}`),
-      h("button", { type: "button", class: "icon-btn danger", title: "Delete person", "aria-label": `Delete ${p.name}`,
-        onclick: (e) => deletePerson(e.currentTarget, p, () => route()) }, icon("trash"))));
+      h("button", {
+        type: "button", class: "icon-btn danger", title: "Delete person", "aria-label": `Delete ${p.name}`,
+        onclick: (e) => deletePerson(e.currentTarget, p, () => route())
+      }, icon("trash"))));
 }
 
 function deletePerson(btn, p, after) {
@@ -294,7 +300,8 @@ function deletePerson(btn, p, after) {
     const ok = await confirmDialog({
       title: `Delete ${p.name}?`,
       body: "This removes their face embeddings, facts and photos. The glasses will stop recognising them. This can't be undone.",
-      confirm: "Delete person" });
+      confirm: "Delete person"
+    });
     if (!ok) return;
     await api("/profiles/" + p.id, { method: "DELETE" });
     toast(`${p.name} deleted`);
@@ -306,24 +313,28 @@ async function renderProfile(id) {
   const p = (await api("/profiles")).find((x) => x.id === id);
   if (!p) { location.hash = "#/people"; return; }
   const reload = () => renderProfile(id);
-  document.title = `${p.name} · Anchor`;
+  document.title = `${p.name} · NeoMemory`;
 
   // Facts
   const factList = p.facts.length
     ? h("ul", { class: "facts" }, p.facts.map((f) => h("li", { class: "fact" },
-        h("div", { class: "fact-body" },
-          h("p", { class: "fact-text" }, f.display_text),
-          h("div", { class: "chips" },
-            f.trigger_keywords.map((k) => h("span", { class: "chip" }, k)),
-            h("span", { class: "fact-meta" }, `${f.category} · ${f.source === "post_call" ? "from a call" : "added by caregiver"}`))),
-        h("button", { type: "button", class: "icon-btn danger", title: "Delete fact", "aria-label": "Delete fact: " + f.display_text,
-          onclick: (e) => guard(e.currentTarget, async () => {
-            const ok = await confirmDialog({ title: "Delete this fact?",
-              body: `“${f.display_text}” will no longer appear on the glasses.`, confirm: "Delete fact" });
-            if (!ok) return;
-            await api("/facts/" + f.id, { method: "DELETE" });
-            toast("Fact deleted"); await reload();
-          }) }, icon("trash")))))
+      h("div", { class: "fact-body" },
+        h("p", { class: "fact-text" }, f.display_text),
+        h("div", { class: "chips" },
+          f.trigger_keywords.map((k) => h("span", { class: "chip" }, k)),
+          h("span", { class: "fact-meta" }, `${f.category} · ${f.source === "post_call" ? "from a call" : "added by caregiver"}`))),
+      h("button", {
+        type: "button", class: "icon-btn danger", title: "Delete fact", "aria-label": "Delete fact: " + f.display_text,
+        onclick: (e) => guard(e.currentTarget, async () => {
+          const ok = await confirmDialog({
+            title: "Delete this fact?",
+            body: `“${f.display_text}” will no longer appear on the glasses.`, confirm: "Delete fact"
+          });
+          if (!ok) return;
+          await api("/facts/" + f.id, { method: "DELETE" });
+          toast("Fact deleted"); await reload();
+        })
+      }, icon("trash")))))
     : h("p", { class: "empty-line" }, "No facts yet. Add the first one below.");
 
   const text = h("input", { type: "text", placeholder: "e.g. Max is Lukas's Golden Retriever" });
@@ -332,15 +343,18 @@ async function renderProfile(id) {
   const fText = field("Fact", text);
   const fKw = field("Trigger keywords", kw, { hint: "Comma separated. Hearing one of these shows the fact." });
   const addFact = h("button", { type: "submit", class: "btn primary" }, icon("plus"), "Add fact");
-  const factForm = h("form", { class: "subform", novalidate: true, onsubmit: (e) => {
+  const factForm = h("form", {
+    class: "subform", novalidate: true, onsubmit: (e) => {
       e.preventDefault();
       if (!text.value.trim()) { fText.setError("Write the fact first."); return text.focus(); }
       guard(addFact, async () => {
         await api(`/profiles/${id}/facts`, json({
-          display_text: text.value, trigger_keywords: parseKeywords(kw.value), category: cat.value || "general" }));
+          display_text: text.value, trigger_keywords: parseKeywords(kw.value), category: cat.value || "general"
+        }));
         toast("Fact added"); await reload();
       });
-    } },
+    }
+  },
     h("h3", { class: "section-label" }, "Add a fact"),
     fText,
     h("div", { class: "field-row" }, fKw, field("Category", cat)),
@@ -351,30 +365,36 @@ async function renderProfile(id) {
   // Display photos
   const thumbs = p.photos.length
     ? h("ul", { class: "thumbs" }, p.photos.map((ph) => h("li", { class: "thumb" },
-        h("img", { src: ph.url, alt: ph.caption || `Photo of ${p.name}`, loading: "lazy" }),
-        ph.caption ? h("span", { class: "thumb-cap", "aria-hidden": "true" }, ph.caption) : null,
-        h("button", { type: "button", class: "icon-btn overlay", title: "Delete photo",
-          "aria-label": "Delete photo" + (ph.caption ? ": " + ph.caption : ""),
-          onclick: (e) => guard(e.currentTarget, async () => {
-            const ok = await confirmDialog({ title: "Delete this photo?",
-              body: "It will no longer be shown on the glasses.", confirm: "Delete photo" });
-            if (!ok) return;
-            await api("/photos/" + ph.id, { method: "DELETE" });
-            toast("Photo deleted"); await reload();
-          }) }, icon("x")))))
+      h("img", { src: ph.url, alt: ph.caption || `Photo of ${p.name}`, loading: "lazy" }),
+      ph.caption ? h("span", { class: "thumb-cap", "aria-hidden": "true" }, ph.caption) : null,
+      h("button", {
+        type: "button", class: "icon-btn overlay", title: "Delete photo",
+        "aria-label": "Delete photo" + (ph.caption ? ": " + ph.caption : ""),
+        onclick: (e) => guard(e.currentTarget, async () => {
+          const ok = await confirmDialog({
+            title: "Delete this photo?",
+            body: "It will no longer be shown on the glasses.", confirm: "Delete photo"
+          });
+          if (!ok) return;
+          await api("/photos/" + ph.id, { method: "DELETE" });
+          toast("Photo deleted"); await reload();
+        })
+      }, icon("x")))))
     : h("p", { class: "empty-line", style: "margin-bottom:16px" }, "No display photos yet.");
 
   let staged = null;   // photo picked from the camera or disk, waiting for "Save photo"
   const caption = h("input", { type: "text", placeholder: "e.g. Max at the lake" });
   const fCaption = field("Caption", caption, { optional: true });
   const stage = h("div", { class: "photo-stage" });
-  const savePhoto = h("button", { type: "button", class: "btn primary", onclick: (e) => guard(e.currentTarget, async () => {
-    const fd = new FormData();
-    fd.append("photo", staged);
-    if (caption.value) fd.append("caption", caption.value);
-    await api(`/profiles/${id}/photos`, { method: "POST", body: fd });
-    toast("Photo added"); await reload();
-  }) }, icon("check"), "Save photo");
+  const savePhoto = h("button", {
+    type: "button", class: "btn primary", onclick: (e) => guard(e.currentTarget, async () => {
+      const fd = new FormData();
+      fd.append("photo", staged);
+      if (caption.value) fd.append("caption", caption.value);
+      await api(`/profiles/${id}/photos`, { method: "POST", body: fd });
+      toast("Photo added"); await reload();
+    })
+  }, icon("check"), "Save photo");
   const setStaged = (file) => {
     staged = file || null;
     stage.replaceChildren(...(staged ? [
@@ -395,19 +415,23 @@ async function renderProfile(id) {
   const bdayInput = h("input", { type: "date", value: birthdayInputValue(p.birthday) });
   const saveBdayBtn = h("button", { type: "submit", class: "btn primary" }, icon("check"), "Save birthday");
   const clearBdayBtn = p.birthday
-    ? h("button", { type: "button", class: "btn ghost", onclick: (e) => guard(e.currentTarget, async () => {
+    ? h("button", {
+      type: "button", class: "btn ghost", onclick: (e) => guard(e.currentTarget, async () => {
         await api(`/profiles/${id}`, patchJson({ birthday: null }));
         toast("Birthday removed"); await reload();
-      }) }, "Clear")
+      })
+    }, "Clear")
     : null;
-  const bdayForm = h("form", { class: "bday-form", onsubmit: (e) => {
+  const bdayForm = h("form", {
+    class: "bday-form", onsubmit: (e) => {
       e.preventDefault();
       guard(saveBdayBtn, async () => {
         await api(`/profiles/${id}`, patchJson({ birthday: bdayInput.value || null }));
         toast(bdayInput.value ? "Birthday saved" : "Birthday removed");
         await reload();
       });
-    } },
+    }
+  },
     field("Birthday", bdayInput, { optional: true, hint: "Shows a reminder in the top-left corner when they appear on screen on this day." }),
     h("div", { class: "row-actions" }, saveBdayBtn, clearBdayBtn));
 
@@ -422,8 +446,10 @@ async function renderProfile(id) {
           p.birthday ? h("span", { class: "tag" }, icon("calendar"), "Birthday " + formatBirthday(p.birthday)) : null,
           h("span", { class: "tag" }, icon("clock"), lastSpoken(p)),
           h("span", { class: "tag" }, icon("user"), plural(p.embedding_count, "face embedding")))),
-      h("button", { type: "button", class: "btn danger-ghost",
-        onclick: (e) => deletePerson(e.currentTarget, p, () => (location.hash = "#/people")) }, icon("trash"), "Delete person")),
+      h("button", {
+        type: "button", class: "btn danger-ghost",
+        onclick: (e) => deletePerson(e.currentTarget, p, () => (location.hash = "#/people"))
+      }, icon("trash"), "Delete person")),
     h("div", { class: "profile-grid" },
       h("section", { class: "card", "aria-labelledby": "facts-h" },
         h("div", { class: "card-head" }, h("h2", { id: "facts-h" }, "Facts"), h("span", { class: "count" }, p.facts.length)),
@@ -467,9 +493,11 @@ async function renderAdd() {
   function drawSlots() {
     slots.replaceChildren(...Array.from({ length: MAX_PHOTOS }, (_, i) => photos[i]
       ? h("li", { class: "slot filled" },
-          h("img", { src: urlOf(photos[i]), alt: `Face photo ${i + 1}` }),
-          h("button", { type: "button", class: "icon-btn overlay", title: "Remove photo", "aria-label": `Remove face photo ${i + 1}`,
-            onclick: () => { photos.splice(i, 1); drawSlots(); } }, icon("x")))
+        h("img", { src: urlOf(photos[i]), alt: `Face photo ${i + 1}` }),
+        h("button", {
+          type: "button", class: "icon-btn overlay", title: "Remove photo", "aria-label": `Remove face photo ${i + 1}`,
+          onclick: () => { photos.splice(i, 1); drawSlots(); }
+        }, icon("x")))
       : h("li", { class: "slot", "aria-hidden": "true" }, icon("user"), `Photo ${i + 1}`)));
     counter.textContent = `${photos.length} / ${MAX_PHOTOS}`;
   }
@@ -479,7 +507,8 @@ async function renderAdd() {
   // Wizard: one step at a time, flicking sideways between them (swipe on touch). Each step validates before
   // moving on; Enter in a text field means "Next".
   const steps = [
-    { title: "Who is this?",
+    {
+      title: "Who is this?",
       body: [fName, fRel, fBday,
         h("label", { class: "check" }, isSelf, h("span", {}, "This is the patient"))],
       validate() {
@@ -487,14 +516,17 @@ async function renderAdd() {
         if (!name.value.trim()) { fName.setError("Enter a name."); invalid.push(name); }
         if (!rel.value.trim()) { fRel.setError("Enter a relationship."); invalid.push(rel); }
         return invalid[0];
-      } },
-    { title: h("span", { class: "step-title-row" }, "Face photos", counter),
+      }
+    },
+    {
+      title: h("span", { class: "step-title-row" }, "Face photos", counter),
       body: [picker, slots, photoErr],
       validate() {
         if (photos.length) return null;
         setPhotoErr("Add at least one photo.");
         return picker.querySelector("button");
-      } },
+      }
+    },
     { title: "Conversation starters", body: [fStarters], validate: () => null },
   ];
   const last = steps.length - 1;
@@ -529,13 +561,14 @@ async function renderAdd() {
     moving = true;
     out.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-56 * dir}px)`, opacity: 0 }],
       { duration: 170, easing: "cubic-bezier(0.4, 0, 1, 1)" }).onfinish = () => {
-      show();
-      inn.animate([{ transform: `translateX(${56 * dir}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
-        { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).onfinish = () => { moving = false; };
-    };
+        show();
+        inn.animate([{ transform: `translateX(${56 * dir}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+          { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).onfinish = () => { moving = false; };
+      };
   }
 
-  const form = h("form", { class: "card form-card wizard", novalidate: true, onsubmit: (e) => {
+  const form = h("form", {
+    class: "card form-card wizard", novalidate: true, onsubmit: (e) => {
       e.preventDefault();
       if (moving) return;
       const invalid = steps[current].validate();
@@ -553,7 +586,8 @@ async function renderAdd() {
         stopCamera();
         showEnrolled(p);
       });
-    } },
+    }
+  },
     ...panels,
     h("div", { class: "form-foot" }, back, dots, submit));
   settle(false);
@@ -604,7 +638,7 @@ async function renderPending() {
         : stateBlock("empty", "check", "All caught up", "New suggestions show up here shortly after a call ends."));
   };
   await refresh();
-  pollTimer = setInterval(() => refresh().catch(() => {}), 3000);
+  pollTimer = setInterval(() => refresh().catch(() => { }), 3000);
 }
 
 function extractionBanner({ status, error }) {
@@ -631,14 +665,19 @@ function pendingCard(u) {
     fText,
     field("Trigger keywords", kw, { hint: "Comma separated." }),
     h("div", { class: "row-actions end" },
-      h("button", { type: "button", class: "btn ghost", onclick: (e) => guard(e.currentTarget, () => done(() =>
-        api(`/pending-updates/${u.id}/dismiss`, { method: "POST" }), "Suggestion dismissed")) }, icon("x"), "Dismiss"),
-      h("button", { type: "button", class: "btn primary", onclick: (e) => {
-        if (!text.value.trim()) { fText.setError("The fact can't be empty."); return text.focus(); }
-        guard(e.currentTarget, () => done(() =>
-          api(`/pending-updates/${u.id}/approve`, json({
-            display_text: text.value, trigger_keywords: parseKeywords(kw.value) })), "Fact approved"));
-      } }, icon("check"), "Approve")));
+      h("button", {
+        type: "button", class: "btn ghost", onclick: (e) => guard(e.currentTarget, () => done(() =>
+          api(`/pending-updates/${u.id}/dismiss`, { method: "POST" }), "Suggestion dismissed"))
+      }, icon("x"), "Dismiss"),
+      h("button", {
+        type: "button", class: "btn primary", onclick: (e) => {
+          if (!text.value.trim()) { fText.setError("The fact can't be empty."); return text.focus(); }
+          guard(e.currentTarget, () => done(() =>
+            api(`/pending-updates/${u.id}/approve`, json({
+              display_text: text.value, trigger_keywords: parseKeywords(kw.value)
+            })), "Fact approved"));
+        }
+      }, icon("check"), "Approve")));
 }
 
 // --------------------------------------------------------------- calendar
@@ -696,16 +735,16 @@ async function renderCalendar() {
 
   const birthdayList = birthdays.length
     ? pagedList(birthdays, "birthdays", (b) =>
-        h("li", { class: "cal-item" + (b.days === 0 ? " today" : "") },
-          h("div", { class: "cal-date" },
-            h("span", { class: "cal-day" }, String(b.day)),
-            h("span", { class: "cal-mon" }, MONTHS[b.month - 1] || "")),
-          h("div", { class: "cal-body" },
-            h("div", { class: "cal-title-row" },
-              h("a", { class: "cal-name", href: "#/people/" + b.profile_id }, b.name),
-              dayBadge(b.days)),
-            h("p", { class: "muted small" }, b.relationship),
-            h("p", { class: "cal-msg" }, b.message))))
+      h("li", { class: "cal-item" + (b.days === 0 ? " today" : "") },
+        h("div", { class: "cal-date" },
+          h("span", { class: "cal-day" }, String(b.day)),
+          h("span", { class: "cal-mon" }, MONTHS[b.month - 1] || "")),
+        h("div", { class: "cal-body" },
+          h("div", { class: "cal-title-row" },
+            h("a", { class: "cal-name", href: "#/people/" + b.profile_id }, b.name),
+            dayBadge(b.days)),
+          h("p", { class: "muted small" }, b.relationship),
+          h("p", { class: "cal-msg" }, b.message))))
     : h("p", { class: "empty-line" }, "No birthdays set yet. Open a person's profile in People to add their birthday.");
 
   const holidayList = pagedList(holidays, "holidays", (hol) =>
@@ -742,6 +781,6 @@ function updateBadge(n) {
 }
 
 // Keep the nav badge fresh on every page.
-setInterval(() => api("/pending-updates").then((d) => updateBadge(d.updates.length)).catch(() => {}), 5000);
-api("/pending-updates").then((d) => updateBadge(d.updates.length)).catch(() => {});
+setInterval(() => api("/pending-updates").then((d) => updateBadge(d.updates.length)).catch(() => { }), 5000);
+api("/pending-updates").then((d) => updateBadge(d.updates.length)).catch(() => { });
 route();

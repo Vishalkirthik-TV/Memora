@@ -58,10 +58,12 @@ async function renderAsrTest() {
   const lats = [];
   const recentHits = [];
 
-  const modelSel = h("select", { onchange: () => {
-    send({ type: "set_model", model: modelSel.value });
-    committed = partial = ""; lats.length = 0; recentHits.length = 0; draw();
-  } });
+  const modelSel = h("select", {
+    onchange: () => {
+      send({ type: "set_model", model: modelSel.value });
+      committed = partial = ""; lats.length = 0; recentHits.length = 0; draw();
+    }
+  });
   const deviceEl = h("span", { class: "tag" }, "–");
   const stateEl = h("span", { class: "muted small" }, "connecting…");
   const keywordsEl = h("div", { class: "chips" });
@@ -73,14 +75,18 @@ async function renderAsrTest() {
 
   const micBtn = h("button", { type: "button", class: "btn primary", onclick: () => startAudio("mic") }, "Start microphone");
   const fileName = h("span", { class: "muted small" }, "");
-  const fileIn = h("input", { type: "file", accept: "audio/*", class: "sr-only",
-    onchange: () => { fileName.textContent = fileIn.files[0] ? fileIn.files[0].name : ""; } });
+  const fileIn = h("input", {
+    type: "file", accept: "audio/*", class: "sr-only",
+    onchange: () => { fileName.textContent = fileIn.files[0] ? fileIn.files[0].name : ""; }
+  });
   const fileBtn = h("button", { type: "button", class: "btn", onclick: () => startAudio("file") }, "Play file");
   const stopBtn = h("button", { type: "button", class: "btn", onclick: () => { stopAsrAudio(); setRunning(false); }, disabled: true }, "Stop");
-  const clearBtn = h("button", { type: "button", class: "btn ghost", onclick: () => {
-    send({ type: "reset" }); committed = partial = ""; lats.length = 0; recentHits.length = 0;
-    chunksBody.replaceChildren(); draw();
-  } }, "Clear");
+  const clearBtn = h("button", {
+    type: "button", class: "btn ghost", onclick: () => {
+      send({ type: "reset" }); committed = partial = ""; lats.length = 0; recentHits.length = 0;
+      chunksBody.replaceChildren(); draw();
+    }
+  }, "Clear");
 
   function send(msg) {
     if (asrTest.ws && asrTest.ws.readyState === WebSocket.OPEN) asrTest.ws.send(JSON.stringify(msg));
@@ -104,8 +110,8 @@ async function renderAsrTest() {
       : "ASR latency per chunk: –";
     hitsEl.replaceChildren(...(recentHits.length
       ? recentHits.map((x) => h("div", { class: "asr-hit" },
-          h("div", {}, h("mark", {}, x.keyword), " → ", x.display_text, h("span", { class: "muted" }, ` · ${x.profile_name}`)),
-          h("span", { class: "muted" }, x.time)))
+        h("div", {}, h("mark", {}, x.keyword), " → ", x.display_text, h("span", { class: "muted" }, ` · ${x.profile_name}`)),
+        h("span", { class: "muted" }, x.time)))
       : [h("p", { class: "muted small" }, "No keyword heard yet.")]));
   }
 
@@ -158,7 +164,7 @@ async function renderAsrTest() {
     if (!asrTest.ws || asrTest.ws.readyState !== WebSocket.OPEN) return toast("Not connected to the backend", true);
     if (kind === "file" && !fileIn.files[0]) return toast("Choose an audio file first", true);
     if (kind === "mic" && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia))
-      return toast("Microphone not available. Open this page via http://localhost:8000/caregiver", true);
+      return toast("Microphone not available. Open this page via http://localhost:8080/caregiver", true);
     stopAsrAudio();
     try {
       // Ask for a 16 kHz context so the browser resamples with proper filtering; the worklet handles any rate.
@@ -192,8 +198,10 @@ async function renderAsrTest() {
         let sum = 0;
         for (let i = 0; i < pcm.length; i++) sum += pcm[i] * pcm[i];
         level.firstChild.style.width = Math.min(100, Math.sqrt(sum / pcm.length) / 50) + "%";
-        send({ type: "audio_chunk", timestamp_ms: Math.round(performance.now() - asrTest.t0),
-               sample_rate: 16000, data_b64: int16ToBase64(e.data) });
+        send({
+          type: "audio_chunk", timestamp_ms: Math.round(performance.now() - asrTest.t0),
+          sample_rate: 16000, data_b64: int16ToBase64(e.data)
+        });
       };
       asrTest.node = node;
       if (asrTest.audioEl) await asrTest.audioEl.play();

@@ -136,7 +136,7 @@ class Session:
                 "name": row["name"],
                 "relationship": row["relationship"],
                 "initials": vision.initials(row["name"]),
-                "avatar_url": f"http://localhost:8000/api/photos/{photo['id']}" if photo else None,
+                "avatar_url": f"http://localhost:8080/api/photos/{photo['id']}" if photo else None,
                 "last_spoken_human": vision.humanize_last_spoken(row["last_spoken"]),
                 "conversation_starters": json.loads(row["conversation_starters"]),
                 "face_box": self.tracker.face_box_for(pid),
@@ -167,7 +167,7 @@ class Session:
                 "initials": vision.initials(row["name"]),
                 "last_spoken_human": vision.humanize_last_spoken(row["last_spoken"]),
                 "facts": info_items,
-                "photo_urls": [f"http://localhost:8000/api/photos/{p['id']}" for p in photos],
+                "photo_urls": [f"http://localhost:8080/api/photos/{p['id']}" for p in photos],
                 "expires_in_ms": expires_in_ms,
             })
         now_mono = time.monotonic()

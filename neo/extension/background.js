@@ -1,4 +1,4 @@
-const CONFIG_URL = "http://localhost:8000/api/config";
+const CONFIG_URL = "http://localhost:8080/api/config";
 const OFFSCREEN_PATH = "offscreen.html";
 
 // Mirror of persisted session debugMode so chrome.sidePanel.open() can be invoked
@@ -64,7 +64,7 @@ async function ensureOffscreenDocument() {
 
 async function closeOffscreenDocument() {
   if (await hasOffscreenDocument()) {
-    await chrome.offscreen.closeDocument().catch(() => {});
+    await chrome.offscreen.closeDocument().catch(() => { });
   }
 }
 
@@ -77,7 +77,7 @@ async function endOffscreenSession(reason) {
     type: "OFFSCREEN_END_SESSION",
     reason,
     notifyBackend: true,
-  }).catch(() => {});
+  }).catch(() => { });
   await closeOffscreenDocument();
 }
 
@@ -113,16 +113,16 @@ chrome.action.onClicked.addListener(async (tab) => {
       await endOffscreenSession("switched-to-debug");
       const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
       if (openPanelPromise) {
-        await openPanelPromise.catch(() => {});
+        await openPanelPromise.catch(() => { });
       } else {
         // Fallback when SW woke up cold before debug flag was cached: still capture invisibly so click works.
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["hud.js"] }).catch(() => {});
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["hud.js"] }).catch(() => { });
         await ensureOffscreenDocument();
         await chrome.storage.session.set({
           offscreenSession: { active: true, tabId: tab.id, sessionUrl: callLocation(tab.url) },
         });
         await chrome.action.setBadgeText({ text: "ON" });
-        await chrome.action.setBadgeBackgroundColor({ color: "#22c55e" });
+        await chrome.action.setBadgeBackgroundColor({ color: "#d6632e" });
         await chrome.runtime.sendMessage({
           type: "OFFSCREEN_START_CAPTURE",
           tabId: tab.id,
@@ -142,7 +142,7 @@ chrome.action.onClicked.addListener(async (tab) => {
         requestedAt: Date.now(),
       };
       await chrome.storage.session.set({ pendingCapture: payload });
-      await chrome.runtime.sendMessage({ type: "START_CAPTURE", ...payload }).catch(() => {});
+      await chrome.runtime.sendMessage({ type: "START_CAPTURE", ...payload }).catch(() => { });
       return;
     }
 
@@ -173,7 +173,7 @@ chrome.action.onClicked.addListener(async (tab) => {
       streamId,
     });
   } catch (err) {
-    if (openPanelPromise) await openPanelPromise.catch(() => {});
+    if (openPanelPromise) await openPanelPromise.catch(() => { });
     console.error("Failed to initialize tabCapture:", err);
     await chrome.storage.session.set({
       captureError: err?.message || "Failed to capture tab.",
@@ -185,7 +185,7 @@ chrome.action.onClicked.addListener(async (tab) => {
 
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === "OFFSCREEN_TO_HUD" && message.tabId && message.hudMessage) {
-    chrome.tabs.sendMessage(message.tabId, message.hudMessage).catch(() => {});
+    chrome.tabs.sendMessage(message.tabId, message.hudMessage).catch(() => { });
   } else if (message?.type === "OFFSCREEN_SESSION_ENDED") {
     (async () => {
       await chrome.storage.session.set({ offscreenSession: { active: false, tabId: null, sessionUrl: null } });

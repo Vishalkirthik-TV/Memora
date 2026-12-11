@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.staticfiles import StaticFiles
 
 from . import api, asr, db, extraction, photos, vision
@@ -43,7 +43,14 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
         yield
         app.state.db.close()
 
-    app = FastAPI(title="Cognitive Memory Engine", lifespan=lifespan)
+    app = FastAPI(title="NeoMemory · Neo Backend", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def _no_cache_dashboard(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/caregiver"):
+            response.headers["Cache-Control"] = "no-store, max-age=0"
+        return response
     app.state.photos_dir = Path(photos_dir) if photos_dir else db.default_photos_dir()
     app.state.embedder = embedder or InsightFaceEmbedder()  # model loads lazily on first enrolment
     app.state.transcriber = transcriber or asr.make_transcriber()  # $CME_ASR_MODEL; lazy load
