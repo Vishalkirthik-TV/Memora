@@ -49,6 +49,7 @@
       ],
       "expo-asset",
       "./plugins/with-volume-accessibility",
+      "./plugins/with-bluetooth-proximity",
       "expo-secure-store"
     ]
   }

@@ -4,6 +4,7 @@ import * as Network from 'expo-network';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { inferNote, type Entry, type Kind } from './memory';
 import { useLibrary, useReminderResponse, type Draft } from './src/features/library';
+import { useProximityRecall } from './src/features/proximity';
 import { useCare } from './src/features/care';
 import { useDictation } from './src/features/voice';
 import { discardRecording, useAndroidRecording } from './src/features/recording';
@@ -24,6 +25,7 @@ import { Today } from './src/screens/Today';
 import { Care } from './src/screens/care/Care';
 import { Button, IconButton, Notice, Title } from './src/ui/controls';
 import { LaunchSplash } from './src/ui/LaunchSplash';
+import { ProximityPopup } from './src/ui/ProximityPopup';
 import { TabBar, type Tab } from './src/ui/navigation';
 import { ThemeProvider, useTheme } from './src/ui/theme';
 
@@ -41,6 +43,7 @@ function Memora() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Kind>();
   const library = useLibrary(setMessage);
+  const proximity = useProximityRecall(library.entries, route.name === 'settings');
   const care = useCare();
   const [account, setAccount] = useState<LocalAccount>();
   const [accountReady, setAccountReady] = useState(false);
@@ -628,6 +631,8 @@ function Memora() {
                 void theme.setMode(next).catch(() => setMessage('Your appearance preference could not be saved.'));
               }}
               themeError={theme.error}
+              proximity={proximity}
+              entries={library.entries}
             />
           )}
           {route.name === 'profile' && (!accountReady || !syncMetadataReady) && (
@@ -664,6 +669,7 @@ function Memora() {
           onFinish={() => setLaunchDone(true)}
         />
       )}
+      <ProximityPopup popup={proximity.activePopup} onDismiss={proximity.dismissPopup} />
     </SafeAreaView>
   );
 }

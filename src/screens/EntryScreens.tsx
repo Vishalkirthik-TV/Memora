@@ -5,8 +5,10 @@ import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { kinds, searchEntries, type Entry, type Kind } from '../../memory';
 import { GroupedCard, SegmentedControl } from '../components/ui';
 import type { Draft } from '../features/library';
+import type { ProximityController } from '../features/proximity';
 import { Body, Button, Choice, Choices, Field, Notice, Section, Title, VoiceButton, type VoiceControls } from '../ui/controls';
 import { EntryList, entryDate, photoUri } from '../ui/entries';
+import { ProximitySettingsCard } from '../ui/ProximitySettings';
 import { useTheme, type ThemeMode } from '../ui/theme';
 import { AudioClip } from '../ui/AudioClip';
 
@@ -115,9 +117,10 @@ export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
   );
 }
 
-export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, themeMode, onThemeModeChange, themeError }: {
+export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, themeMode, onThemeModeChange, themeError, proximity, entries }: {
   android: boolean; onOpenVolumeSettings: () => void; onSetupOfflineSpeech: () => void | Promise<void>;
   themeMode: ThemeMode; onThemeModeChange: (mode: ThemeMode) => void; themeError: string;
+  proximity: ProximityController; entries: Entry[];
 }) {
   const theme = useTheme();
   const [speechModelStatus, setSpeechModelStatus] = useState<
@@ -196,6 +199,7 @@ export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, 
           <Button label={speechModelStatus === 'missing' ? 'Install offline English speech model' : 'Try speech setup'}
             icon="download-outline" variant="secondary" onPress={() => void setupSpeechModel()} />}
       </GroupedCard>
+      <ProximitySettingsCard proximity={proximity} entries={entries} />
     </>
   );
 }
