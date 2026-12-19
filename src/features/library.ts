@@ -1,39 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
 import type { Entry, Kind } from '../../memory';
+import { entriesKey } from './storageKeys';
+import type { AppPreferences } from './preferences';
+import { notificationPermissionMessage, scheduleReminder } from './reminders';
 
-const storageKey = 'memora.entries.v1';
-const channelId = 'memora';
-const notificationPermissionMessage = 'Enable notifications in your phone settings to set a reminder.';
-export type Draft = { kind: Kind; title: string; detail: string; photo?: string; audioUri?: string; delay: number };
+export type Draft = { kind: Kind; title: string; detail: string; photo?: string; audioUri?: string; delay: number; customDue?: number };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false,
+    shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false,
   }),
 });
-
-async function scheduleReminder(entry: Entry, minutes: number) {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(channelId, {
-      name: 'Reminders', importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
-  const permission = await Notifications.requestPermissionsAsync();
-  if (!permission.granted && permission.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) {
-    throw new Error(notificationPermissionMessage);
-  }
-  const due = Date.now() + minutes * 60_000;
-  const notificationId = await Notifications.scheduleNotificationAsync({
-    content: { title: 'Memora reminder', body: 'Open Memora to see your reminder.', data: { entryId: entry.id } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(due), channelId },
-  });
-  return { due, notificationId };
-}
 
 function removeAttachment(name?: string) {
   if (!name) return;
@@ -50,7 +31,7 @@ function copyAttachment(uri: string, filename: string) {
   return destination.name;
 }
 
-export function useLibrary(setMessage: (message: string) => void) {
+export function useLibrary(setMessage: (message: string) => void, preferences: AppPreferences) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,7 +41,7 @@ export function useLibrary(setMessage: (message: string) => void) {
   const load = useCallback(async () => {
     setMessage('');
     try {
-      const data = await AsyncStorage.getItem(storageKey);
+      const data = await AsyncStorage.getItem(entriesKey);
       const loaded = data ? JSON.parse(data) as Entry[] : [];
       entriesRef.current = loaded;
       setEntries(loaded);
@@ -88,14 +69,14 @@ export function useLibrary(setMessage: (message: string) => void) {
   }
 
   const updateEntries = useCallback(async (next: Entry[]) => {
-    await AsyncStorage.setItem(storageKey, JSON.stringify(next));
+    await AsyncStorage.setItem(entriesKey, JSON.stringify(next));
     entriesRef.current = next;
     setEntries(next);
   }, []);
 
   const replaceFromSync = useCallback(async (merge: (current: Entry[]) => Entry[]) => {
     const next = merge(entriesRef.current);
-    await AsyncStorage.setItem(storageKey, JSON.stringify(next));
+    await AsyncStorage.setItem(entriesKey, JSON.stringify(next));
     entriesRef.current = next;
     setEntries(next);
   }, []);
@@ -132,7 +113,13 @@ export function useLibrary(setMessage: (message: string) => void) {
           entry.photo = copyAttachment(draft.photo, entry.id + (source.extension || '.jpg'));
         }
         if (draft.audioUri) entry.audio = copyAttachment(draft.audioUri, entry.id + '-voice.m4a');
-        if (entry.kind === 'Reminder') Object.assign(entry, await scheduleReminder(entry, draft.delay));
+        if (entry.kind === 'Reminder') {
+          const requestedDue = Math.max(
+            Date.now() + 60_000,
+            draft.customDue ?? Date.now() + draft.delay * 60_000,
+          );
+          Object.assign(entry, await scheduleReminder(entry, requestedDue, preferences));
+        }
         await updateEntries([entry, ...entriesRef.current]);
         return entry;
       } catch (error) {
@@ -159,7 +146,14 @@ export function useLibrary(setMessage: (message: string) => void) {
   return { entries, ready, busy, load, pickPhoto, save, remove, replaceFromSync };
 }
 
-export function useReminderResponse(ready: boolean, entries: Entry[], onOpen: (entry: Entry) => void) {
+export function useReminderResponse(
+  ready: boolean,
+  entries: Entry[],
+  onOpen: (entry: Entry) => void,
+  onOpenCompass?: () => void,
+) {
+  const compassRef = useRef(onOpenCompass);
+  compassRef.current = onOpenCompass;
   useEffect(() => {
     if (!ready) return;
     let handledId: string | undefined;
@@ -167,8 +161,12 @@ export function useReminderResponse(ready: boolean, entries: Entry[], onOpen: (e
       const request = response.notification.request;
       if (request.identifier === handledId) return;
       handledId = request.identifier;
-      const entry = entries.find(item => item.id === request.content.data?.entryId);
-      if (entry) onOpen(entry);
+      if (request.content.data?.screen === 'compass') {
+        compassRef.current?.();
+      } else {
+        const entry = entries.find(item => item.id === request.content.data?.entryId);
+        if (entry) onOpen(entry);
+      }
       void Notifications.clearLastNotificationResponseAsync().catch(() => {});
     }
     const subscription = Notifications.addNotificationResponseReceivedListener(openReminder);

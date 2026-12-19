@@ -23,7 +23,7 @@ import { CharmStacks } from './CharmStacks';
 import { PhotoRecall } from './PhotoRecall';
 import { LanternDetails } from './LanternDetails';
 
-type Page = 'Care' | 'Familiar circle' | 'Daily log' | 'Daily routine' | 'Help card' | 'Care summary' | CareActivity;
+type Page = 'Care' | 'Familiar circle' | 'Daily log' | 'Daily routine' | 'Safety & help' | 'Care summary' | CareActivity;
 type Tile = { page: Page; icon: IconName; detail: string; tone: CareTone };
 const games: Tile[] = [
   { page: 'Mosaic workshop', icon: 'extension-puzzle-outline', detail: 'Fit colored tiles into a shape.', tone: 'blue' },
@@ -50,7 +50,7 @@ const tools: Tile[] = [
   { page: 'Daily routine', icon: 'calendar-outline', detail: 'Plan tasks and log what’s done.', tone: 'blue' },
   { page: 'Care summary', icon: 'document-text-outline', detail: 'Review and share the past seven days.', tone: 'lilac' },
 ];
-const helpTile: Tile = { page: 'Help card', icon: 'heart-outline', detail: 'Show a trusted contact and helpful details.', tone: 'sand' };
+const helpTile: Tile = { page: 'Safety & help', icon: 'shield-checkmark-outline', detail: 'Emergency call, trusted contacts, and medical ID.', tone: 'sand' };
 const visualPuzzles = new Set<Page>(['Mosaic workshop', 'Charm stacks', 'Photo recall', 'Lantern details']);
 
 export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onAddMemory, scrollToTop }: {
@@ -269,7 +269,7 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
       )}
       {page === 'Daily log' && <CareLog store={readyStore} />}
       {page === 'Daily routine' && <CareRoutine store={readyStore} onReminder={onReminder} />}
-      {page === 'Help card' && <CareHelp store={readyStore} />}
+      {page === 'Safety & help' && <CareHelp store={readyStore} />}
       {page === 'Care summary' && <CareReport data={store.data} />}
     </>
   );

@@ -4,7 +4,11 @@ import * as Network from 'expo-network';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { inferNote, type Entry, type Kind } from './memory';
 import { useLibrary, useReminderResponse, type Draft } from './src/features/library';
+import { usePreferences, type AppPreferences } from './src/features/preferences';
+import { cancelScheduledReminders } from './src/features/reminders';
 import { useProximityRecall } from './src/features/proximity';
+import { usePlaces } from './src/features/places';
+import { useSafePlace } from './src/features/safePlace';
 import { useCare } from './src/features/care';
 import { useDictation } from './src/features/voice';
 import { discardRecording, useAndroidRecording } from './src/features/recording';
@@ -21,20 +25,23 @@ import { AccountScreen, ProfileScreen } from './src/screens/AccountScreens';
 import { Browse } from './src/screens/Browse';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { Editor, EntryDetail, Settings } from './src/screens/EntryScreens';
+import { CompassScreen } from './src/screens/Compass';
 import { Today } from './src/screens/Today';
 import { Care } from './src/screens/care/Care';
 import { Button, IconButton, Notice, Title } from './src/ui/controls';
 import { LaunchSplash } from './src/ui/LaunchSplash';
 import { ProximityPopup } from './src/ui/ProximityPopup';
+import { PlacesSettingsCard } from './src/ui/PlacesSettings';
 import { TabBar, type Tab } from './src/ui/navigation';
 import { ThemeProvider, useTheme } from './src/ui/theme';
 
 type Route = { name: 'tabs' } | { name: 'capture' } | { name: 'editor'; draft: Draft } |
-  { name: 'entry'; entry: Entry } | { name: 'settings' } | { name: 'profile' } | { name: 'account' };
+  { name: 'entry'; entry: Entry } | { name: 'settings' } | { name: 'profile' } | { name: 'account' } |
+  { name: 'places'; from: 'today' | 'settings' } | { name: 'compass' };
 type CaptureAction = 'start' | 'stop';
 type SyncStatus = 'offline' | 'needs-consent' | 'syncing' | 'synced' | 'error' | 'wrong-account';
 
-function Memora() {
+function NeoMemoryApp() {
   const theme = useTheme();
   const [tab, setTab] = useState<Tab>('Today');
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
@@ -42,8 +49,11 @@ function Memora() {
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Kind>();
-  const library = useLibrary(setMessage);
+  const preferences = usePreferences();
+  const library = useLibrary(setMessage, preferences.preferences);
   const proximity = useProximityRecall(library.entries, route.name === 'settings');
+  const places = usePlaces();
+  const safePlace = useSafePlace();
   const care = useCare();
   const [account, setAccount] = useState<LocalAccount>();
   const [accountReady, setAccountReady] = useState(false);
@@ -67,6 +77,7 @@ function Memora() {
   libraryBusyRef.current = library.busy;
   libraryReadyRef.current = library.ready;
   const [captureAction, setCaptureAction] = useState<CaptureAction>();
+  const [pendingReminder, setPendingReminder] = useState(false);
   const [capturePhoto, setCapturePhoto] = useState<string>();
   const autoSaveCapture = useRef(false);
   const pendingCaptureStop = useRef(false);
@@ -270,20 +281,38 @@ function Memora() {
   voiceActiveRef.current = voiceActive;
 
   useEffect(() => {
-    function receiveCaptureUrl(url: string | null) {
-      const match = url && /^memora:\/\/capture\/(start|stop)(?:[?#]|$)/.exec(url);
-      if (!match) return;
-      const action = match[1] as CaptureAction;
-      const now = Date.now();
-      if (lastCaptureUrl.current?.action === action && now - lastCaptureUrl.current.at < 900) return;
-      lastCaptureUrl.current = { action, at: now };
-      setCaptureAction(action);
+    function receiveUrl(url: string | null) {
+      if (!url) return;
+      const capture = /^memora:\/\/capture\/(start|stop)(?:[?#]|$)/.exec(url);
+      if (capture) {
+        const action = capture[1] as CaptureAction;
+        const now = Date.now();
+        if (lastCaptureUrl.current?.action === action && now - lastCaptureUrl.current.at < 900) return;
+        lastCaptureUrl.current = { action, at: now };
+        setCaptureAction(action);
+        return;
+      }
+      if (/^memora:\/\/reminder(?:[?#]|$)/.test(url)) {
+        setTab('Today');
+        setPendingReminder(true);
+        return;
+      }
+      if (/^memora:\/\/compass(?:[?#]|$)/.test(url)) {
+        setTab('Today');
+        setRoute({ name: 'compass' });
+      }
     }
-    const subscription = Linking.addEventListener('url', event => receiveCaptureUrl(event.url));
-    void Linking.getInitialURL().then(receiveCaptureUrl)
-      .catch(() => setMessage('The volume-button capture request could not be opened.'));
+    const subscription = Linking.addEventListener('url', event => receiveUrl(event.url));
+    void Linking.getInitialURL().then(receiveUrl)
+      .catch(() => setMessage('The widget request could not be opened.'));
     return () => subscription.remove();
   }, [setMessage]);
+
+  useEffect(() => {
+    if (!pendingReminder || !library.ready) return;
+    setPendingReminder(false);
+    newDraft('Reminder');
+  }, [library.ready, pendingReminder]);
 
   useEffect(() => {
     if (!library.ready || !captureAction) return;
@@ -329,12 +358,21 @@ function Memora() {
     setTab('Today');
     openEntry(entry);
   }, [openEntry]);
-  useReminderResponse(library.ready, library.entries, openReminder);
+  useReminderResponse(library.ready, library.entries, openReminder, () => {
+    setTab('Today');
+    setRoute({ name: 'compass' });
+  });
 
   async function updateSyncSettings(next: SyncMetadata) {
     await writeSyncMetadata(next);
     syncMetadataRef.current = next;
     setSyncMetadata(next);
+  }
+
+  function changePreferences(change: Partial<AppPreferences>) {
+    void preferences.update(change).then(() => {
+      if (change.reminderNotifications === false) void cancelScheduledReminders();
+    });
   }
 
   function connectAccount() {
@@ -451,11 +489,12 @@ function Memora() {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (library.busy || voiceActive) return true;
       if (route.name === 'account') setRoute({ name: 'profile' });
+      else if (route.name === 'places' && route.from === 'settings') setRoute({ name: 'settings' });
       else openTab(tab);
       return true;
     });
     return () => subscription.remove();
-  }, [inTabs, library.busy, voiceActive, tab, openTab, route.name]);
+  }, [inTabs, library.busy, voiceActive, tab, openTab, route]);
 
   async function save(draft: Draft) {
     localMutation.current = true;
@@ -536,7 +575,7 @@ function Memora() {
       ? recorder.permissionBlocked || dictation.setup === 'settings' ? 'Open phone settings' : 'Set up offline English'
       : undefined,
     onSetup: () => {
-      if (recorder.permissionBlocked) void Linking.openSettings().catch(() => setMessage('Open Memora’s microphone permissions in Settings.'));
+      if (recorder.permissionBlocked) void Linking.openSettings().catch(() => setMessage('Open NeoMemory’s microphone permissions in Settings.'));
       else void dictation.openSetup();
     },
     onPress: () => {
@@ -563,9 +602,10 @@ function Memora() {
                 resizeMode="contain" accessibilityLabel="NeoMemory" />
             </View>
           ) : (
-            <IconButton label={'Back to ' + tab} icon="chevron-back"
+            <IconButton label={'Back to ' + (route.name === 'places' && route.from === 'settings' ? 'Settings' : tab)} icon="chevron-back"
               disabled={library.busy || voiceActive} onPress={() => {
                 if (route.name === 'account') setRoute({ name: 'profile' });
+                else if (route.name === 'places' && route.from === 'settings') setRoute({ name: 'settings' });
                 else openTab(tab);
               }} />
           )}
@@ -586,11 +626,13 @@ function Memora() {
         <ScrollView ref={scroll} key={route.name === 'entry' ? route.entry.id : inTabs ? tab : route.name}
           contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag">
-          {!library.ready && <Title>{message ? 'Could not open Memora' : 'Opening Memora…'}</Title>}
+          {!library.ready && <Title>{message ? 'Could not open NeoMemory' : 'Opening NeoMemory…'}</Title>}
           {!!message && <Notice>{message}</Notice>}
           {!library.ready && Boolean(message) && <Button label="Try again" onPress={library.load} />}
           {library.ready && inTabs && tab === 'Today' &&
-            <Today entries={library.entries} onOpen={openEntry} onWrite={newDraft} onSpeak={speakNote} />}
+            <Today entries={library.entries} onOpen={openEntry} onWrite={newDraft} onSpeak={speakNote}
+              onPlaces={() => setRoute({ name: 'places', from: 'today' })}
+              onGuideHome={() => setRoute({ name: 'compass' })} />}
           {library.ready && inTabs && (tab === 'Find' || tab === 'People') &&
             <Browse peopleOnly={tab === 'People'} entries={library.entries} onOpen={openEntry}
               onAddPerson={() => newDraft('Person')} query={query} setQuery={setQuery}
@@ -601,6 +643,7 @@ function Memora() {
               onReminder={item => newDraft('Reminder', { title: item.title, detail: item.when })} />}
           {route.name === 'editor' && (
             <Editor draft={route.draft} busy={library.busy} voice={voiceControls} onChange={changeDraft}
+              preferences={preferences.preferences}
               onTranscribe={draftAudio && android ? () => void dictation.listen('note', draftAudio) : undefined}
               onSave={() => void save(route.draft)} onPhoto={async camera => {
                 const photo = await library.pickPhoto(camera);
@@ -624,7 +667,7 @@ function Memora() {
           {route.name === 'settings' && (
             <Settings android={android} onOpenVolumeSettings={() => {
               void Linking.sendIntent('android.settings.ACCESSIBILITY_SETTINGS')
-                .catch(() => setMessage('Open Android Settings, then Accessibility, and enable Memora volume shortcut.'));
+                .catch(() => setMessage('Open Android Settings, then Accessibility, and enable NeoMemory volume shortcut.'));
             }} onSetupOfflineSpeech={() => dictation.openSetup()}
               themeMode={theme.mode}
               onThemeModeChange={next => {
@@ -633,6 +676,10 @@ function Memora() {
               themeError={theme.error}
               proximity={proximity}
               entries={library.entries}
+              preferences={preferences}
+              onPreferencesChange={changePreferences}
+              places={places}
+              safePlace={safePlace}
             />
           )}
           {route.name === 'profile' && (!accountReady || !syncMetadataReady) && (
@@ -659,6 +706,19 @@ function Memora() {
           {route.name === 'account' && (
             <AccountScreen onAuthenticated={acceptAccount} onOffline={() => openTab(tab)} />
           )}
+          {route.name === 'places' && (
+            <>
+              <Title>Places</Title>
+              <PlacesSettingsCard places={places} entries={library.entries} />
+            </>
+          )}
+          {route.name === 'compass' && (
+            <CompassScreen
+              safePlace={safePlace.safePlace}
+              contacts={care.data?.help.contacts ?? []}
+              onOpenSettings={() => setRoute({ name: 'settings' })}
+            />
+          )}
         </ScrollView>
         {library.ready && inTabs && <TabBar tab={tab} onSelect={openTab} disabled={voiceActive} />}
       </KeyboardAvoidingView>
@@ -675,7 +735,7 @@ function Memora() {
 }
 
 export default function App() {
-  return <SafeAreaProvider><ThemeProvider><Memora /></ThemeProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><ThemeProvider><NeoMemoryApp /></ThemeProvider></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({

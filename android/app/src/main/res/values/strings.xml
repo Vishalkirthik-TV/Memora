@@ -1,0 +1,13 @@
+<resources>
+  <string name="app_name">NeoMemory</string>
+  <string name="expo_system_ui_user_interface_style" translatable="false">automatic</string>
+  <string name="memora_volume_accessibility_label">NeoMemory volume shortcut</string>
+  <string name="memora_volume_accessibility_description">Double-press Volume Up from the home screen or NeoMemory to capture a voice memory. Press Volume Down to stop recording.</string>
+  <string name="widget_name">NeoMemory quick actions</string>
+  <string name="widget_title">NeoMemory</string>
+  <string name="widget_subtitle">What do you need right now?</string>
+  <string name="widget_speak">Speak</string>
+  <string name="widget_remind">Remind</string>
+  <string name="widget_guide">Guide home</string>
+  <string name="widget_description">Capture a note, set a reminder, or open the compass to your safe place.</string>
+</resources>

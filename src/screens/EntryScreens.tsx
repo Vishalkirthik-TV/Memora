@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { kinds, searchEntries, type Entry, type Kind } from '../../memory';
-import { GroupedCard, SegmentedControl } from '../components/ui';
+import { GroupedCard, SegmentedControl, SettingsRow } from '../components/ui';
+import type { AppPreferences, PreferencesController } from '../features/preferences';
 import type { Draft } from '../features/library';
 import type { ProximityController } from '../features/proximity';
-import { Body, Button, Choice, Choices, Field, Notice, Section, Title, VoiceButton, type VoiceControls } from '../ui/controls';
+import type { PlacesController } from '../features/places';
+import {
+  buildReminderCopy, plannedReminderTimeFrom, previewReminderNotification, quietHoursEnd,
+} from '../features/reminders';
+import { Body, Button, Choice, Choices, Field, Icon, Notice, Section, Title, VoiceButton, type VoiceControls } from '../ui/controls';
 import { EntryList, entryDate, photoUri } from '../ui/entries';
 import { ProximitySettingsCard } from '../ui/ProximitySettings';
+import { SafePlaceSettingsCard } from '../ui/SafePlaceSettings';
+import type { SafePlaceController } from '../features/safePlace';
 import { useTheme, type ThemeMode } from '../ui/theme';
 import { AudioClip } from '../ui/AudioClip';
 
@@ -20,14 +28,55 @@ const labels: Record<Kind, [string, string]> = {
 };
 const delays = [[15, '15 minutes'], [60, '1 hour'], [1440, '24 hours']] as const;
 
-export function Editor({ draft, onChange, onSave, onPhoto, busy, voice, onTranscribe }: {
+export function Editor({ draft, onChange, onSave, onPhoto, busy, voice, onTranscribe, preferences }: {
   draft: Draft; onChange: (values: Partial<Draft>) => void; onSave: () => void;
   onPhoto: (camera: boolean) => void; busy: boolean; voice: VoiceControls;
-  onTranscribe?: () => void;
+  onTranscribe?: () => void; preferences: AppPreferences;
 }) {
   const theme = useTheme();
   const disabled = busy || voice.active;
   const [titleLabel, detailLabel] = labels[draft.kind];
+  const [picker, setPicker] = useState<'date' | 'time'>();
+  const now = Date.now();
+  const requested = Math.max(now + 60_000, draft.customDue ?? now + draft.delay * 60_000);
+  const planned = plannedReminderTimeFrom(requested, preferences.quietHours);
+  const quietDeferred = planned !== requested;
+  const reminderPreview = buildReminderCopy(
+    draft.title.trim() || 'your reminder',
+    draft.detail,
+    planned,
+    preferences.friendlyReminders,
+  );
+  const plannedLabel = new Date(planned).toLocaleString([], {
+    weekday: 'short', hour: 'numeric', minute: '2-digit',
+  });
+
+  function chooseCustomTime() {
+    if (draft.customDue !== undefined) {
+      setPicker('date');
+      return;
+    }
+    const base = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    base.setSeconds(0, 0);
+    base.setMinutes(Math.ceil(base.getMinutes() / 5) * 5);
+    onChange({ customDue: base.getTime() });
+    setPicker('date');
+  }
+
+  function handlePicker(event: DateTimePickerEvent, value?: Date) {
+    const mode = picker;
+    setPicker(undefined);
+    if (event.type === 'dismissed' || !value || !mode) return;
+    const next = new Date(draft.customDue ?? Date.now());
+    if (mode === 'date') {
+      next.setFullYear(value.getFullYear(), value.getMonth(), value.getDate());
+      onChange({ customDue: next.getTime() });
+      setPicker('time');
+    } else {
+      next.setHours(value.getHours(), value.getMinutes(), 0, 0);
+      onChange({ customDue: next.getTime() });
+    }
+  }
   return (
     <>
       <Title>{'New ' + draft.kind.toLowerCase()}</Title>
@@ -59,8 +108,47 @@ export function Editor({ draft, onChange, onSave, onPhoto, busy, voice, onTransc
       {draft.kind === 'Reminder' && (
         <View style={styles.formGroup}>
           <Section>Remind me in</Section>
-          <Choices>{delays.map(([delay, label]) => <Choice key={delay} label={label} active={draft.delay === delay}
-            disabled={disabled} onPress={() => onChange({ delay })} />)}</Choices>
+          <Choices>
+            {delays.map(([delay, label]) => <Choice key={delay} label={label}
+              active={draft.customDue === undefined && draft.delay === delay}
+              disabled={disabled} onPress={() => onChange({ delay, customDue: undefined })} />)}
+            <Choice label="Custom" active={draft.customDue !== undefined} disabled={disabled}
+              onPress={chooseCustomTime} />
+          </Choices>
+          {draft.customDue !== undefined ? (
+            <>
+              <Body>
+                {new Date(draft.customDue).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+              </Body>
+              <Choices>
+                <Button label="Change date & time" icon="calendar-outline" variant="secondary"
+                  disabled={disabled} onPress={() => setPicker('date')} />
+                <Button label="Use a preset" variant="secondary" disabled={disabled}
+                  onPress={() => onChange({ customDue: undefined })} />
+              </Choices>
+            </>
+          ) : null}
+          {picker ? (
+            <DateTimePicker
+              value={new Date(draft.customDue ?? Date.now())}
+              mode={picker}
+              minimumDate={picker === 'date' ? new Date() : undefined}
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={handlePicker}
+            />
+          ) : null}
+          {!preferences.reminderNotifications ? (
+            <Body>Notifications are off in Settings, so this reminder will be saved without an alert.</Body>
+          ) : (
+            <>
+              <Body>
+                {quietDeferred
+                  ? `Quiet hours are on, so this alert waits until ${plannedLabel} (${quietHoursEnd}:00).`
+                  : `Alert at ${plannedLabel}.`}
+              </Body>
+              <Body>“{reminderPreview.body}”</Body>
+            </>
+          )}
         </View>
       )}
       <View style={styles.formGroup}>
@@ -108,7 +196,7 @@ export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
       </View>}
       {confirm ? (
         <>
-          <Body>Delete this {entry.kind.toLowerCase()} from Memora?</Body>
+          <Body>Delete this {entry.kind.toLowerCase()} from NeoMemory?</Body>
           <Button label="Keep entry" variant="secondary" disabled={busy} onPress={() => setConfirm(false)} />
           <Button label="Confirm delete" variant="danger" disabled={busy} onPress={onDelete} />
         </>
@@ -117,10 +205,12 @@ export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
   );
 }
 
-export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, themeMode, onThemeModeChange, themeError, proximity, entries }: {
+export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, themeMode, onThemeModeChange, themeError, proximity, entries, preferences, onPreferencesChange, places, safePlace }: {
   android: boolean; onOpenVolumeSettings: () => void; onSetupOfflineSpeech: () => void | Promise<void>;
   themeMode: ThemeMode; onThemeModeChange: (mode: ThemeMode) => void; themeError: string;
   proximity: ProximityController; entries: Entry[];
+  preferences: PreferencesController; onPreferencesChange: (change: Partial<AppPreferences>) => void;
+  places: PlacesController; safePlace: SafePlaceController;
 }) {
   const theme = useTheme();
   const [speechModelStatus, setSpeechModelStatus] = useState<
@@ -159,29 +249,69 @@ export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, 
     await refreshSpeechModelStatus();
   }
 
+  const [previewNotice, setPreviewNotice] = useState('');
+  async function previewAlert() {
+    setPreviewNotice('');
+    const sample = entries.find(entry => entry.kind === 'Reminder');
+    try {
+      await previewReminderNotification(preferences.preferences, sample
+        ? { title: sample.title, detail: sample.detail }
+        : undefined);
+      setPreviewNotice('Preview scheduled. It will appear in about 5 seconds.');
+    } catch (error) {
+      setPreviewNotice(error instanceof Error ? error.message : 'The preview could not be scheduled.');
+    }
+  }
+
   return (
     <>
       <Title>Settings</Title>
+      <SafePlaceSettingsCard safePlace={safePlace} places={places} />
       <GroupedCard
-        header="Appearance"
-        footer="Choose a comfortable display. System follows your phone’s appearance setting."
+        header="Reminders & notifications"
+        footer="Only reminders you set send an alert. Friendly wording uses the reminder itself and the time of day; quiet hours hold overnight alerts until 8:00."
         contentStyle={styles.settings}
       >
-        <SegmentedControl<ThemeMode>
-          accessibilityLabel="Appearance mode"
-          options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
-          ]}
-          value={themeMode}
-          onChange={onThemeModeChange}
+        <SettingsRow
+          leading={<View style={[styles.rowIcon, { backgroundColor: theme.sand }]}>
+            <Icon name="notifications-outline" size={19} color={theme.sandText} />
+          </View>}
+          title="Reminder notifications"
+          subtitle="Alert me when a reminder is due"
+          switchValue={preferences.preferences.reminderNotifications}
+          onSwitchChange={value => onPreferencesChange({ reminderNotifications: value })}
         />
-        {themeError ? <Notice>{themeError}</Notice> : null}
+        <SettingsRow
+          showDivider
+          leading={<View style={[styles.rowIcon, { backgroundColor: theme.blue }]}>
+            <Icon name="chatbubble-ellipses-outline" size={19} color={theme.blueText} />
+          </View>}
+          title="Friendly wording"
+          subtitle="Warm, personal messages instead of a generic alert"
+          disabled={!preferences.preferences.reminderNotifications}
+          switchValue={preferences.preferences.friendlyReminders}
+          onSwitchChange={value => onPreferencesChange({ friendlyReminders: value })}
+        />
+        <SettingsRow
+          showDivider
+          leading={<View style={[styles.rowIcon, { backgroundColor: theme.lilac }]}>
+            <Icon name="moon-outline" size={19} color={theme.lilacText} />
+          </View>}
+          title="Quiet hours"
+          subtitle="Wait until 8:00 for alerts that would arrive 9 pm – 8 am"
+          disabled={!preferences.preferences.reminderNotifications}
+          switchValue={preferences.preferences.quietHours}
+          onSwitchChange={value => onPreferencesChange({ quietHours: value })}
+        />
+        <Button label="Preview reminder alert" icon="notifications-outline" variant="secondary"
+          disabled={!preferences.preferences.reminderNotifications} onPress={() => void previewAlert()} />
+        {previewNotice ? <Notice>{previewNotice}</Notice> : null}
+        {preferences.error ? <Notice>{preferences.error}</Notice> : null}
       </GroupedCard>
+      <ProximitySettingsCard proximity={proximity} entries={entries} />
       <GroupedCard header="Capture the moment" contentStyle={styles.settings}>
         <Body>{android
-          ? 'Enable Memora in Android Accessibility settings. From the home screen or Memora, double-press Volume Up to open Capture the moment and start recording. Press Volume Down to stop; take a photo before stopping to add it. Unlock the phone first.'
+          ? 'Enable NeoMemory in Android Accessibility settings. From the home screen or NeoMemory, double-press Volume Up to open Capture the moment and start recording. Press Volume Down to stop; take a photo before stopping to add it. Unlock the phone first.'
           : 'The volume-button capture shortcut is available on Android.'}</Body>
         {android && <Button label="Open Accessibility settings" icon="settings-outline" onPress={onOpenVolumeSettings} />}
         {android && <Section>Voice memories</Section>}
@@ -199,7 +329,23 @@ export function Settings({ android, onOpenVolumeSettings, onSetupOfflineSpeech, 
           <Button label={speechModelStatus === 'missing' ? 'Install offline English speech model' : 'Try speech setup'}
             icon="download-outline" variant="secondary" onPress={() => void setupSpeechModel()} />}
       </GroupedCard>
-      <ProximitySettingsCard proximity={proximity} entries={entries} />
+      <GroupedCard
+        header="Appearance"
+        footer="Choose a comfortable display. System follows your phone’s appearance setting."
+        contentStyle={styles.settings}
+      >
+        <SegmentedControl<ThemeMode>
+          accessibilityLabel="Appearance mode"
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+          value={themeMode}
+          onChange={onThemeModeChange}
+        />
+        {themeError ? <Notice>{themeError}</Notice> : null}
+      </GroupedCard>
     </>
   );
 }
@@ -210,4 +356,5 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: 235, borderRadius: 16 },
   detail: { fontSize: 20 },
   settings: { gap: 12, padding: 16 },
+  rowIcon: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

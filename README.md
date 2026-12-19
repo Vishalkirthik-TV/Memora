@@ -13,7 +13,7 @@ npm run android
 npm run ios
 ```
 
-After the development build is installed, run `npm start` for subsequent JavaScript changes. Memora uses native speech recognition, camera access, and an Android accessibility service, so use the development build. Run `npm run check` for TypeScript validation.
+After the development build is installed, run `npm start` for subsequent JavaScript changes. NeoMemory uses native speech recognition, camera access, and an Android accessibility service, so use the development build. Run `npm run check` for TypeScript validation.
 
 ## Run the caregiver website and API
 
@@ -61,9 +61,9 @@ Run `npm --prefix web test` and `npm run web:build` for the website, and `npm --
 2. Open **Find**, search for “Where did I leave my purse?” or tap **Ask by voice**. Open the matching item and tap **Read aloud**.
 3. Open **People**, add a familiar person with a photo and a few details, and find the card by name. Entries that share words with the open entry’s title appear under **Related entries**.
 4. Tap **Set reminder** and pick a delay. The phone shows a generic notification. Tapping it opens the saved reminder.
-5. On Android, open Memora **Settings → Open Accessibility settings** and enable **Memora volume shortcut**. On the home screen or in Memora, double-press Volume Up to open **Capture the moment**. The camera opens while audio recording starts; take a photo, then press Volume Down to stop and automatically save the photo, recording, and transcript.
+5. On Android, open NeoMemory **Settings → Open Accessibility settings** and enable **NeoMemory volume shortcut**. On the home screen or in NeoMemory, double-press Volume Up to open **Capture the moment**. The camera opens while audio recording starts; take a photo, then press Volume Down to stop and automatically save the photo, recording, and transcript.
 
-Android requires you to enable the accessibility service manually. The volume shortcut works when Memora has an active task and the home screen or Memora is visible; unlock the phone first. Dictation uses the phone’s on-device English speech model and requires Android 13 or later on Android. Typing works without a speech model.
+Android requires you to enable the accessibility service manually. The volume shortcut works when NeoMemory has an active task and the home screen or NeoMemory is visible; unlock the phone first. Dictation uses the phone’s on-device English speech model and requires Android 13 or later on Android. Typing works without a speech model.
 
 The app also supports looking up people by name and finding items from locations you save. Locked-screen volume shortcuts and continuous camera-based item tracking are outside this build.
 

@@ -12,7 +12,21 @@ export type Completion = { routineId: string; title: string; kind: RoutineKind; 
 export type CareActivity = 'Look again' | 'Pick the category' | 'Put it in order' | 'Garden pairs' |
   'Lantern trail' | 'Picnic baskets' | 'Firefly glade' | 'Mosaic workshop' | 'Charm stacks' |
   'Photo recall' | 'Lantern details' | 'Quiet pause' | 'Gentle movement';
-export type HelpCard = { name: string; contact: string; phone: string; details: string };
+export type EmergencyContact = { id: string; name: string; relationship: string; phone: string };
+export type MedicalInfo = {
+  bloodType: string;
+  allergies: string;
+  conditions: string;
+  medications: string;
+  notes: string;
+};
+export type HelpCard = {
+  name: string;
+  details: string;
+  emergencyNumber: string;
+  contacts: EmergencyContact[];
+  medical: MedicalInfo;
+};
 type Activity = { name: CareActivity; at: number };
 
 export type CareData = {
@@ -24,10 +38,62 @@ export type CareData = {
 };
 
 const key = 'memora.care.v1';
-const empty: CareData = {
-  notes: [], routines: [], completions: [], activities: [],
-  help: { name: '', contact: '', phone: '', details: '' },
+export const defaultEmergencyNumber = '112';
+const emptyMedical: MedicalInfo = {
+  bloodType: '', allergies: '', conditions: '', medications: '', notes: '',
 };
+const emptyHelp: HelpCard = {
+  name: '', details: '', emergencyNumber: defaultEmergencyNumber, contacts: [], medical: emptyMedical,
+};
+
+function text(value: unknown, fallback = '') {
+  return typeof value === 'string' ? value : fallback;
+}
+
+function normalizeContacts(value: unknown, legacyContact: unknown, legacyPhone: unknown): EmergencyContact[] {
+  const contacts = Array.isArray(value) ? value.flatMap(item => {
+    if (!item || typeof item !== 'object') return [];
+    const contact = item as Partial<EmergencyContact>;
+    const phone = text(contact.phone);
+    if (!phone.trim()) return [];
+    return [{
+      id: text(contact.id, makeId()),
+      name: text(contact.name),
+      relationship: text(contact.relationship),
+      phone,
+    }];
+  }) : [];
+  // Older versions stored a single contact and phone number.
+  if (!contacts.length && (text(legacyContact) || text(legacyPhone))) {
+    contacts.push({
+      id: makeId(),
+      name: text(legacyContact),
+      relationship: '',
+      phone: text(legacyPhone),
+    });
+  }
+  return contacts;
+}
+
+function normalizeHelp(value: unknown): HelpCard {
+  if (!value || typeof value !== 'object') return emptyHelp;
+  const help = value as Partial<HelpCard> & { contact?: unknown; phone?: unknown };
+  const medical: Partial<MedicalInfo> =
+    help.medical && typeof help.medical === 'object' ? help.medical : {};
+  return {
+    name: text(help.name),
+    details: text(help.details),
+    emergencyNumber: text(help.emergencyNumber).trim() || defaultEmergencyNumber,
+    contacts: normalizeContacts(help.contacts, help.contact, help.phone),
+    medical: {
+      bloodType: text(medical.bloodType),
+      allergies: text(medical.allergies),
+      conditions: text(medical.conditions),
+      medications: text(medical.medications),
+      notes: text(medical.notes),
+    },
+  };
+}
 
 export function localDay(time = Date.now()) {
   const date = new Date(time);
@@ -60,7 +126,14 @@ export function useCare() {
     setError('');
     try {
       const saved = await AsyncStorage.getItem(key);
-      const value: CareData = saved ? JSON.parse(saved) : empty;
+      const parsed = saved ? JSON.parse(saved) as Partial<CareData> : {};
+      const value: CareData = {
+        notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+        routines: Array.isArray(parsed.routines) ? parsed.routines : [],
+        completions: Array.isArray(parsed.completions) ? parsed.completions : [],
+        activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+        help: normalizeHelp(parsed.help),
+      };
       stored.current = value;
       setData(value);
     } catch {
@@ -120,12 +193,28 @@ export function useCare() {
     deleteNote: (id: string) => update(previous => ({ ...previous, notes: previous.notes.filter(item => item.id !== id) })),
     deleteRoutine: (id: string) => update(previous => ({ ...previous, routines: previous.routines.filter(item => item.id !== id) })),
     saveHelp: (help: HelpCard) => update(previous => ({ ...previous, help })),
+    saveContact: (contact: EmergencyContact) => update(previous => ({
+      ...previous,
+      help: {
+        ...previous.help,
+        contacts: previous.help.contacts.some(item => item.id === contact.id)
+          ? previous.help.contacts.map(item => item.id === contact.id ? contact : item)
+          : [...previous.help.contacts, contact],
+      },
+    })),
+    deleteContact: (id: string) => update(previous => ({
+      ...previous,
+      help: { ...previous.help, contacts: previous.help.contacts.filter(item => item.id !== id) },
+    })),
+    saveMedical: (medical: MedicalInfo) => update(previous => ({
+      ...previous, help: { ...previous.help, medical },
+    })),
     recordActivity: (name: CareActivity) => update(previous => ({
       ...previous, activities: [{ name, at: Date.now() }, ...previous.activities],
     })),
   };
 }
 
-function makeId() {
+export function makeId() {
   return Date.now() + '-' + Math.random().toString(36).slice(2);
 }

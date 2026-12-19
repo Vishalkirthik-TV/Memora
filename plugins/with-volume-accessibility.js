@@ -33,9 +33,9 @@ function withVolumeAccessibility(config) {
   config = withStringsXml(config, mod => {
     mod.modResults.resources.string ??= [];
     const strings = [
-      ['memora_volume_accessibility_label', 'Memora volume shortcut'],
+      ['memora_volume_accessibility_label', 'NeoMemory volume shortcut'],
       ['memora_volume_accessibility_description',
-        'Double-press Volume Up from the home screen or Memora to capture a voice memory. Press Volume Down to stop recording.'],
+        'Double-press Volume Up from the home screen or NeoMemory to capture a voice memory. Press Volume Down to stop recording.'],
     ];
     for (const [name, value] of strings) {
       const existing = mod.modResults.resources.string.find(item => item.$?.name === name);

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Memora",
+    "name": "NeoMemory",
     "slug": "memora",
     "version": "1.0.0",
     "scheme": "memora",
@@ -17,24 +17,30 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Memora to attach a photo to your memory.",
-          "cameraPermission": "Allow Memora to take a photo for your memory.",
-          "microphonePermission": "Allow Memora to turn your spoken notes into text."
+          "photosPermission": "Allow NeoMemory to attach a photo to your memory.",
+          "cameraPermission": "Allow NeoMemory to take a photo for your memory.",
+          "microphonePermission": "Allow NeoMemory to turn your spoken notes into text."
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow Memora to turn your spoken notes into text.",
-          "speechRecognitionPermission": "Allow Memora to transcribe spoken notes on this device."
+          "microphonePermission": "Allow NeoMemory to turn your spoken notes into text.",
+          "speechRecognitionPermission": "Allow NeoMemory to transcribe spoken notes on this device."
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#C76132"
+        }
+      ],
       "expo-font",
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Memora to record voice memories.",
+          "microphonePermission": "Allow NeoMemory to record voice memories.",
           "enableBackgroundRecording": true,
           "enableBackgroundPlayback": false
         }
@@ -42,15 +48,25 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Memora to take a photo for a memory.",
+          "cameraPermission": "Allow NeoMemory to take a photo for a memory.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],
       "expo-asset",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow NeoMemory to use your location to recall memories at places you visit.",
+          "locationAlwaysAndWhenInUsePermission": "Allow NeoMemory to notice when you arrive at a saved place, even when the app is closed.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
       "./plugins/with-volume-accessibility",
       "./plugins/with-bluetooth-proximity",
-      "expo-secure-store"
+      "expo-secure-store",
+      "@react-native-community/datetimepicker"
     ]
   }
 }

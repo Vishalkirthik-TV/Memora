@@ -7,20 +7,34 @@ import {
   TactileTopBevel,
   getTactileShadow,
 } from '../components/ui';
-import { Body, Button, Icon, Section, Title } from '../ui/controls';
+import { Body, Button, Icon, IconButton, Section, Title } from '../ui/controls';
 import { EntryList } from '../ui/entries';
 import { useTheme } from '../ui/theme';
+
+function dueLabel(due: number) {
+  const diff = due - Date.now();
+  if (diff <= 0) return 'now';
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 60) return `in ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `in ${hours} hr`;
+  return new Date(due).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
 
 export function Today({
   entries,
   onOpen,
   onWrite,
   onSpeak,
+  onPlaces,
+  onGuideHome,
 }: {
   entries: Entry[];
   onOpen: (entry: Entry) => void;
   onWrite: (kind: Kind) => void;
   onSpeak: () => void;
+  onPlaces: () => void;
+  onGuideHome: () => void;
 }) {
   const theme = useTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -30,6 +44,8 @@ export function Today({
     .filter(entry => entry.kind === 'Reminder' && (entry.due ?? 0) > today)
     .sort((a, b) => (a.due ?? 0) - (b.due ?? 0))
     .slice(0, 3);
+  const nextReminder = reminders[0];
+  const recentMemory = entries.find(entry => entry.kind === 'Memory');
 
   return (
     <>
@@ -111,6 +127,41 @@ export function Today({
         </View>
       </View>
 
+      <GroupedCard
+        header="At a glance"
+        footer="Quick actions and what is coming up."
+        contentStyle={styles.widget}
+      >
+          <SettingsRow
+            leading={
+              <View style={[styles.rowIcon, { backgroundColor: theme.sand }]}>
+                <Icon name="notifications-outline" size={19} color={theme.sandText} />
+              </View>
+            }
+            title={nextReminder ? nextReminder.title : 'No reminder scheduled'}
+            subtitle={nextReminder ? `Next reminder · ${dueLabel(nextReminder.due ?? 0)}` : 'Tap to plan one'}
+            onPress={nextReminder ? () => onOpen(nextReminder) : () => onWrite('Reminder')}
+          />
+          {recentMemory ? (
+            <SettingsRow
+              showDivider
+              leading={
+                <View style={[styles.rowIcon, { backgroundColor: theme.blue }]}>
+                  <Icon name="sparkles-outline" size={19} color={theme.blueText} />
+                </View>
+              }
+              title={recentMemory.title}
+              subtitle="Revisit a memory"
+              onPress={() => onOpen(recentMemory)}
+            />
+          ) : null}
+          <View style={styles.widgetActions}>
+            <IconButton label="Speak a note" icon="mic-outline" onPress={onSpeak} />
+            <IconButton label="Write a note" icon="create-outline" onPress={() => onWrite('Memory')} />
+            <IconButton label="Set a reminder" icon="notifications-outline" onPress={() => onWrite('Reminder')} />
+          </View>
+      </GroupedCard>
+
       <GroupedCard header="Quick Actions">
         <SettingsRow
           leading={
@@ -136,6 +187,36 @@ export function Today({
           title="Set reminder"
           subtitle="Schedule a timely alert"
           onPress={() => onWrite('Reminder')}
+        />
+        <SettingsRow
+          showDivider
+          leading={
+            <View style={[styles.rowIcon, { backgroundColor: theme.sage }]}>
+              <Icon
+                name="location-outline"
+                size={19}
+                color={theme.sageText}
+              />
+            </View>
+          }
+          title="Places"
+          subtitle="Recall memories where you go"
+          onPress={onPlaces}
+        />
+        <SettingsRow
+          showDivider
+          leading={
+            <View style={[styles.rowIcon, { backgroundColor: theme.peach }]}>
+              <Icon
+                name="compass-outline"
+                size={19}
+                color={theme.peachText}
+              />
+            </View>
+          }
+          title="Guide me home"
+          subtitle="Walk back to your safe place"
+          onPress={onGuideHome}
         />
       </GroupedCard>
 
@@ -217,6 +298,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   section: { marginTop: 4, gap: 10 },
+  widget: { paddingVertical: 4 },
+  widgetActions: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 10,
+  },
   empty: {
     minHeight: 62,
     padding: 14,

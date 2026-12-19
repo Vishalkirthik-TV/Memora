@@ -101,12 +101,12 @@ export function useAndroidRecording(onAudio: (uri: string) => void, setMessage: 
         throw new Error('Allow microphone access to record a voice note.');
       }
       capture.background = await canShowRecordingNotification().catch(() => false);
-      if (AppState.currentState !== 'active') throw new Error('Open Memora before starting a recording.');
+      if (AppState.currentState !== 'active') throw new Error('Open NeoMemory before starting a recording.');
       await setAudioModeAsync({
         allowsRecording: true, allowsBackgroundRecording: capture.background, interruptionMode: 'doNotMix',
       });
       await recorder.prepareToRecordAsync();
-      if (AppState.currentState !== 'active') throw new Error('Open Memora before starting a recording.');
+      if (AppState.currentState !== 'active') throw new Error('Open NeoMemory before starting a recording.');
       capture.phase = 'recording';
       recorder.record({ forDuration: limitSeconds });
       setBackground(capture.background);
@@ -119,7 +119,7 @@ export function useAndroidRecording(onAudio: (uri: string) => void, setMessage: 
       }
       await setAudioModeAsync({ allowsRecording: false, allowsBackgroundRecording: false }).catch(() => {});
       setPhase(undefined);
-      setMessage(error instanceof Error && /^(Allow|Open Memora)/.test(error.message)
+      setMessage(error instanceof Error && /^(Allow|Open NeoMemory)/.test(error.message)
         ? error.message : 'Recording could not start. Check the microphone and try again.');
     }
   }
@@ -128,8 +128,8 @@ export function useAndroidRecording(onAudio: (uri: string) => void, setMessage: 
   const timer = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const label = phase === 'starting' ? 'Requesting microphone…' :
     phase === 'recording' ? 'Recording ' + timer + (background ? ' · Use Stop in your notifications when away.' :
-      ' · Keep Memora open. Enable notifications for background recording.') :
-    phase === 'stopping' ? 'Finishing recording…' : 'Recording finished. Return to Memora to review it.';
+      ' · Keep NeoMemory open. Enable notifications for background recording.') :
+    phase === 'stopping' ? 'Finishing recording…' : 'Recording finished. Return to NeoMemory to review it.';
 
   return { active: Boolean(phase), recording: phase === 'recording', label, start, stop, permissionBlocked };
 }

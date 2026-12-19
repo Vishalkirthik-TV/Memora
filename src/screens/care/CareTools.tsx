@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { Alert, Linking, Share, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
 import {
-  careSummary, careTimestamp, careTopics, localDay, routineKinds,
-  type CareData, type CareTopic, type HelpCard, type Routine, type RoutineKind, type useCare,
+  Alert, Animated, Linking, Platform, Pressable, Share, StyleSheet, Text, Vibration, View,
+} from 'react-native';
+import {
+  careSummary, careTimestamp, careTopics, localDay, makeId, routineKinds,
+  type CareData, type CareTopic, type EmergencyContact, type HelpCard, type MedicalInfo,
+  type Routine, type RoutineKind, type useCare,
 } from '../../features/care';
 import { GroupedCard } from '../../components/ui';
-import { Body, Button, Choice, Choices, Field, Notice, Section } from '../../ui/controls';
+import { Body, Button, Choice, Choices, Field, Icon, IconButton, Notice, Section } from '../../ui/controls';
 import { useTheme } from '../../ui/theme';
 
 export type CareStore = ReturnType<typeof useCare> & { data: CareData };
@@ -27,6 +30,413 @@ function confirmRemove(title: string, onRemove: () => void) {
     { text: 'Keep', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: onRemove },
   ], { cancelable: true });
+}
+
+function dialNumber(phone: string) {
+  const clean = phone.trim().replace(/[\s().-]/g, '');
+  return /^\+?\d{3,15}$/.test(clean) ? clean : '';
+}
+
+async function openLink(url: string, fallback: string) {
+  try {
+    await Linking.openURL(url);
+    return '';
+  } catch {
+    return fallback;
+  }
+}
+
+function messageBody(help: HelpCard) {
+  return [
+    `EMERGENCY: ${help.name.trim() || 'I'} may need help.`,
+    help.details.trim(),
+    help.medical.conditions.trim() ? `Conditions: ${help.medical.conditions.trim()}` : '',
+    help.medical.allergies.trim() ? `Allergies: ${help.medical.allergies.trim()}` : '',
+    help.medical.medications.trim() ? `Medications: ${help.medical.medications.trim()}` : '',
+  ].filter(Boolean).join('\n');
+}
+
+function smsUrl(numbers: string[], body: string) {
+  const separator = Platform.OS === 'ios' ? '&' : '?';
+  return `sms:${numbers.join(',')}${separator}body=${encodeURIComponent(body)}`;
+}
+
+function SosButton({ onActivate, disabled, number }: {
+  onActivate: () => void;
+  disabled?: boolean;
+  number: string;
+}) {
+  const theme = useTheme();
+  const progress = useRef(new Animated.Value(0)).current;
+  const fired = useRef(false);
+
+  useEffect(() => () => progress.stopAnimation(), [progress]);
+
+  function begin() {
+    if (disabled) return;
+    fired.current = false;
+    progress.setValue(0);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: 1800,
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (!finished || fired.current) return;
+      fired.current = true;
+      progress.setValue(0);
+      Vibration.vibrate(Platform.OS === 'android' ? [0, 80, 60, 80] : 120);
+      onActivate();
+    });
+  }
+
+  function cancel() {
+    if (fired.current) return;
+    progress.stopAnimation();
+    progress.setValue(0);
+  }
+
+  const width = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Emergency call"
+      accessibilityHint="Press and hold for two seconds to open the phone dialer"
+      disabled={disabled}
+      onPressIn={begin}
+      onPressOut={cancel}
+      style={({ pressed }) => [styles.sos, {
+        backgroundColor: theme.dangerFill,
+        opacity: disabled ? 0.45 : pressed ? 0.92 : 1,
+      }]}
+    >
+      <Animated.View style={[styles.sosProgress, { width }]} />
+      <View style={styles.sosIcon}>
+        <Icon name="call" size={24} color={theme.onAccent} />
+      </View>
+      <View style={styles.sosCopy}>
+        <Text style={[styles.sosTitle, { color: theme.onAccent }]}>Emergency call</Text>
+        <Text style={[styles.sosDetail, { color: theme.onAccent }]}>
+          Hold for 2 seconds{dialNumber(number) ? ` · ${number}` : ''}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function EmergencyCard({ store }: { store: CareStore }) {
+  const theme = useTheme();
+  const { help } = store.data;
+  const [notice, setNotice] = useState('');
+  const [numberDraft, setNumberDraft] = useState<string>();
+  const usableContacts = help.contacts.filter(contact => dialNumber(contact.phone));
+
+  function callEmergency() {
+    const number = dialNumber(help.emergencyNumber);
+    if (!number) {
+      setNotice('Add a valid emergency number first.');
+      return;
+    }
+    Alert.alert('Call emergency services?', `This opens the phone dialer for ${number}.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: `Call ${number}`,
+        style: 'destructive',
+        onPress: () => {
+          void openLink(`tel:${number}`, 'The phone dialer could not open.')
+            .then(setNotice);
+        },
+      },
+    ]);
+  }
+
+  function messageContacts() {
+    if (!usableContacts.length) {
+      setNotice('Add a trusted contact with a phone number first.');
+      return;
+    }
+    const numbers = usableContacts.map(contact => dialNumber(contact.phone));
+    void openLink(smsUrl(numbers, messageBody(help)), 'The messaging app could not open.')
+      .then(setNotice);
+  }
+
+  return (
+    <Panel>
+      <Section>Emergency</Section>
+      <SosButton disabled={store.busy} onActivate={callEmergency} number={help.emergencyNumber} />
+      <Button
+        label="Message trusted contacts"
+        icon="chatbubble-ellipses-outline"
+        variant="secondary"
+        disabled={store.busy}
+        onPress={messageContacts}
+      />
+      {numberDraft === undefined ? (
+        <View style={styles.numberRow}>
+          <Body>Emergency number · {help.emergencyNumber}</Body>
+          <Pressable accessibilityRole="button" onPress={() => setNumberDraft(help.emergencyNumber)}>
+            <Text style={[styles.link, { color: theme.accent }]}>Change</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <LabeledField
+            label="Emergency number"
+            value={numberDraft}
+            onChangeText={setNumberDraft}
+            keyboardType="phone-pad"
+            maxLength={20}
+            editable={!store.busy}
+          />
+          <Choices>
+            <Button
+              label="Save number"
+              disabled={store.busy}
+              onPress={async () => {
+                if (!dialNumber(numberDraft)) {
+                  setNotice('Enter a valid emergency number.');
+                  return;
+                }
+                if (await store.saveHelp({ ...help, emergencyNumber: numberDraft.trim() })) {
+                  setNumberDraft(undefined);
+                  setNotice('');
+                }
+              }}
+            />
+            <Button
+              label="Cancel"
+              variant="secondary"
+              disabled={store.busy}
+              onPress={() => { setNumberDraft(undefined); setNotice(''); }}
+            />
+          </Choices>
+        </>
+      )}
+      {notice && <Notice>{notice}</Notice>}
+    </Panel>
+  );
+}
+
+function ContactsCard({ store }: { store: CareStore }) {
+  const theme = useTheme();
+  const { help } = store.data;
+  const [draft, setDraft] = useState<EmergencyContact>();
+  const [notice, setNotice] = useState('');
+
+  function edit(values: Partial<EmergencyContact>) {
+    setDraft(current => current && { ...current, ...values });
+  }
+
+  async function save() {
+    if (!draft) return;
+    if (!draft.name.trim()) {
+      setNotice('Enter a name for this contact.');
+      return;
+    }
+    if (!dialNumber(draft.phone)) {
+      setNotice('Enter a valid phone number.');
+      return;
+    }
+    if (await store.saveContact({
+      ...draft,
+      name: draft.name.trim(),
+      relationship: draft.relationship.trim(),
+      phone: draft.phone.trim(),
+    })) {
+      setDraft(undefined);
+      setNotice('');
+    }
+  }
+
+  return (
+    <Panel>
+      <Section>Trusted contacts</Section>
+      {help.contacts.length ? help.contacts.map(contact => {
+        const phone = dialNumber(contact.phone);
+        const label = contact.name || 'contact';
+        return (
+          <View key={contact.id} style={[styles.contact, { borderColor: theme.border }]}>
+            <View style={styles.contactCopy}>
+              <Text style={[styles.contactName, { color: theme.text }]} numberOfLines={1}>
+                {contact.name || 'Trusted contact'}
+              </Text>
+              <Text style={[styles.contactDetail, { color: theme.muted }]} numberOfLines={1}>
+                {[contact.relationship, contact.phone].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            <View style={styles.contactActions}>
+              {phone ? (
+                <IconButton
+                  label={`Call ${label}`}
+                  icon="call-outline"
+                  onPress={() => {
+                    void openLink(`tel:${phone}`, 'The phone dialer could not open.').then(setNotice);
+                  }}
+                />
+              ) : null}
+              {phone ? (
+                <IconButton
+                  label={`Message ${label}`}
+                  icon="chatbubble-outline"
+                  onPress={() => {
+                    void openLink(
+                      smsUrl([phone], `EMERGENCY: ${help.name.trim() || 'I'} may need help.`),
+                      'The messaging app could not open.',
+                    ).then(setNotice);
+                  }}
+                />
+              ) : null}
+              <IconButton
+                label={`Edit ${label}`}
+                icon="create-outline"
+                onPress={() => { setNotice(''); setDraft(contact); }}
+              />
+            </View>
+          </View>
+        );
+      }) : <Body>Add the people who should be called if you need help.</Body>}
+
+      {draft ? (
+        <>
+          <LabeledField label="Name" value={draft.name} onChangeText={name => edit({ name })}
+            maxLength={100} editable={!store.busy} />
+          <LabeledField label="Relationship (optional)" value={draft.relationship}
+            onChangeText={relationship => edit({ relationship })} maxLength={60} editable={!store.busy} />
+          <LabeledField label="Phone number" value={draft.phone} onChangeText={phone => edit({ phone })}
+            keyboardType="phone-pad" maxLength={35} editable={!store.busy} />
+          <Choices>
+            <Button label="Save contact" icon="checkmark" disabled={store.busy} onPress={() => void save()} />
+            <Button label="Cancel" variant="secondary" disabled={store.busy}
+              onPress={() => { setDraft(undefined); setNotice(''); }} />
+            <Button label="Remove contact" variant="danger" disabled={store.busy}
+              onPress={() => confirmRemove('Remove this trusted contact?', () => {
+                void store.deleteContact(draft.id).then(() => setDraft(undefined));
+              })} />
+          </Choices>
+        </>
+      ) : (
+        <Button
+          label="Add trusted contact"
+          icon="person-add-outline"
+          variant="secondary"
+          disabled={store.busy}
+          onPress={() => { setNotice(''); setDraft({ id: makeId(), name: '', relationship: '', phone: '' }); }}
+        />
+      )}
+      {notice && <Notice>{notice}</Notice>}
+    </Panel>
+  );
+}
+
+const medicalFields: { key: keyof MedicalInfo; label: string; multiline?: boolean }[] = [
+  { key: 'bloodType', label: 'Blood type' },
+  { key: 'allergies', label: 'Allergies', multiline: true },
+  { key: 'conditions', label: 'Conditions', multiline: true },
+  { key: 'medications', label: 'Medications', multiline: true },
+  { key: 'notes', label: 'Other notes', multiline: true },
+];
+
+function MedicalCard({ store }: { store: CareStore }) {
+  const theme = useTheme();
+  const { medical } = store.data.help;
+  const [draft, setDraft] = useState<MedicalInfo>();
+  const hasInfo = Object.values(medical).some(value => value.trim());
+
+  return (
+    <Panel>
+      <Section>Medical ID</Section>
+      {draft ? (
+        <>
+          {medicalFields.map(field => (
+            <LabeledField
+              key={field.key}
+              label={field.label}
+              value={draft[field.key]}
+              onChangeText={value => setDraft(current => current && { ...current, [field.key]: value })}
+              multiline={field.multiline}
+              maxLength={500}
+              editable={!store.busy}
+            />
+          ))}
+          <Choices>
+            <Button label="Save medical ID" icon="checkmark" disabled={store.busy} onPress={async () => {
+              if (await store.saveMedical(draft)) setDraft(undefined);
+            }} />
+            <Button label="Cancel" variant="secondary" disabled={store.busy}
+              onPress={() => setDraft(undefined)} />
+          </Choices>
+        </>
+      ) : (
+        <>
+          {hasInfo ? medicalFields.filter(field => medical[field.key].trim()).map(field => (
+            <View key={field.key} style={styles.medicalRow}>
+              <Text style={[styles.medicalLabel, { color: theme.muted }]}>{field.label}</Text>
+              <Text style={[styles.medicalValue, { color: theme.text }]}>{medical[field.key]}</Text>
+            </View>
+          )) : (
+            <Body>Add allergies, medications, or conditions so someone helping you knows what matters.</Body>
+          )}
+          <Button
+            label={hasInfo ? 'Edit medical ID' : 'Add medical ID'}
+            icon="medkit-outline"
+            variant="secondary"
+            disabled={store.busy}
+            onPress={() => setDraft(medical)}
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function AboutCard({ store }: { store: CareStore }) {
+  const { help } = store.data;
+  const [draft, setDraft] = useState<{ name: string; details: string }>();
+
+  return (
+    <Panel>
+      <Section>About you</Section>
+      {draft ? (
+        <>
+          <LabeledField label="Your name" value={draft.name}
+            onChangeText={name => setDraft(current => current && { ...current, name })}
+            maxLength={100} editable={!store.busy} />
+          <LabeledField label="What should someone helping you know?" value={draft.details}
+            onChangeText={details => setDraft(current => current && { ...current, details })}
+            multiline maxLength={1500} editable={!store.busy} />
+          <Choices>
+            <Button label="Save details" icon="checkmark" disabled={store.busy} onPress={async () => {
+              if (await store.saveHelp({ ...help, name: draft.name.trim(), details: draft.details.trim() })) {
+                setDraft(undefined);
+              }
+            }} />
+            <Button label="Cancel" variant="secondary" disabled={store.busy}
+              onPress={() => setDraft(undefined)} />
+          </Choices>
+        </>
+      ) : (
+        <>
+          {help.name ? <Section>{help.name}</Section> : null}
+          {help.details
+            ? <Body>{help.details}</Body>
+            : <Body>Tell someone helping you what they should know.</Body>}
+          <Button label="Edit details" icon="create-outline" variant="secondary"
+            onPress={() => setDraft({ name: help.name, details: help.details })} />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export function CareHelp({ store }: { store: CareStore }) {
+  return (
+    <>
+      <EmergencyCard store={store} />
+      <ContactsCard store={store} />
+      <MedicalCard store={store} />
+      <AboutCard store={store} />
+    </>
+  );
 }
 
 export function CareLog({ store }: { store: CareStore }) {
@@ -116,59 +526,6 @@ export function CareRoutine({ store, onReminder }: { store: CareStore; onReminde
   );
 }
 
-function dialNumber(phone: string) {
-  const clean = phone.trim().replace(/[\s().-]/g, '');
-  return /^\+?\d{3,15}$/.test(clean) ? clean : '';
-}
-
-export function CareHelp({ store }: { store: CareStore }) {
-  const [draft, setDraft] = useState<HelpCard>();
-  const [notice, setNotice] = useState('');
-  const { help } = store.data;
-  function edit(field: keyof HelpCard, value: string) {
-    setDraft(current => current && { ...current, [field]: value });
-  }
-
-  return draft ? (
-    <>
-      <LabeledField label="Your name" value={draft.name} onChangeText={name => edit('name', name)} maxLength={100} />
-      <LabeledField label="Trusted contact" value={draft.contact} onChangeText={contact => edit('contact', contact)} maxLength={100} />
-      <LabeledField label="Contact phone number" value={draft.phone} onChangeText={phone => edit('phone', phone)}
-        keyboardType="phone-pad" maxLength={35} />
-      <LabeledField label="What should someone helping you know?" value={draft.details} onChangeText={details => edit('details', details)}
-        multiline maxLength={1500} />
-      {notice && <Notice>{notice}</Notice>}
-      <Button label="Save help card" disabled={store.busy} onPress={async () => {
-        setNotice('');
-        if (draft.phone.trim() && !dialNumber(draft.phone)) {
-          setNotice('Enter a valid contact phone number or leave it blank.');
-          return;
-        }
-        if (await store.saveHelp({
-          name: draft.name.trim(), contact: draft.contact.trim(), phone: draft.phone.trim(), details: draft.details.trim(),
-        })) setDraft(undefined);
-      }} />
-      <Button label="Cancel" variant="secondary" disabled={store.busy} onPress={() => { setDraft(undefined); setNotice(''); }} />
-    </>
-  ) : (
-    <>
-      <Panel>
-        {help.name && <Section>{help.name}</Section>}
-        {(help.contact || help.phone) && <Body>{[help.contact, help.phone].filter(Boolean).join(' · ')}</Body>}
-        {help.details && <Body>{help.details}</Body>}
-        {!Object.values(help).some(Boolean) && <Body>Add a trusted contact and details you want to show someone who is helping you.</Body>}
-      </Panel>
-      {notice && <Notice>{notice}</Notice>}
-      {dialNumber(help.phone) && <Button label="Open phone dialer" icon="call-outline" onPress={async () => {
-        setNotice('');
-        try { await Linking.openURL('tel:' + dialNumber(help.phone)); }
-        catch { setNotice('The phone dialer could not open. The saved number is shown above.'); }
-      }} />}
-      <Button label="Edit help card" variant="secondary" icon="create-outline" onPress={() => { setNotice(''); setDraft(help); }} />
-    </>
-  );
-}
-
 export function CareReport({ data }: { data: CareData }) {
   const [error, setError] = useState('');
   const { notes, completions, activities } = careSummary(data);
@@ -181,11 +538,11 @@ export function CareReport({ data }: { data: CareData }) {
   async function share() {
     setError('');
     const message = [
-      'Memora care summary · Last 7 days',
+      'NeoMemory care summary · Last 7 days',
       ...sections.flatMap(({ label, rows }) => ['', label,
         ...(rows.length ? rows.map(row => careTimestamp(row.at) + ' · ' + row.text) : ['No entries.'])]),
     ].join('\n');
-    try { await Share.share({ title: 'Memora care summary', message }); }
+    try { await Share.share({ title: 'NeoMemory care summary', message }); }
     catch { setError('The share menu could not open. Please try again.'); }
   }
   return (
@@ -214,4 +571,48 @@ const styles = StyleSheet.create({
   panel: { gap: 10, padding: 15 },
   field: { gap: 6 },
   label: { fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
+  sos: {
+    position: 'relative',
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderRadius: 16,
+  },
+  sosProgress: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  sosIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  sosCopy: { flex: 1, gap: 2 },
+  sosTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2 },
+  sosDetail: { fontSize: 14, opacity: 0.9 },
+  numberRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  link: { fontSize: 15, fontWeight: '700' },
+  contact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  contactCopy: { flex: 1, gap: 2 },
+  contactName: { fontSize: 16, fontWeight: '700' },
+  contactDetail: { fontSize: 13 },
+  contactActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  medicalRow: { gap: 2 },
+  medicalLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  medicalValue: { fontSize: 16, lineHeight: 21 },
 });

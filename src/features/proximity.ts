@@ -316,7 +316,7 @@ export function useProximityRecall(entries: Entry[], monitorLiveReading: boolean
         {
           title: 'Bluetooth permission',
           message:
-            'Memora uses Bluetooth only to identify your paired laptop so it can show the right memory when you bring your phone close.',
+            'NeoMemory uses Bluetooth only to identify your paired laptop so it can show the right memory when you bring your phone close.',
           buttonPositive: 'Allow',
           buttonNegative: 'Cancel',
         },
