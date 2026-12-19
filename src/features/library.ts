@@ -4,11 +4,12 @@ import { File, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
 import type { Entry, Kind } from '../../memory';
+import { normalizePhone } from './phone';
 import { entriesKey } from './storageKeys';
 import type { AppPreferences } from './preferences';
 import { notificationPermissionMessage, scheduleReminder } from './reminders';
 
-export type Draft = { kind: Kind; title: string; detail: string; photo?: string; audioUri?: string; delay: number; customDue?: number };
+export type Draft = Pick<Entry, 'phone' | 'personId' | 'triggerPhrase'> & { kind: Kind; title: string; detail: string; photo?: string; audioUri?: string; delay: number; customDue?: number };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -96,6 +97,26 @@ export function useLibrary(setMessage: (message: string) => void, preferences: A
   function save(draft: Draft) {
     const title = draft.title.trim() || (draft.audioUri && draft.kind === 'Memory' ? 'Voice note' : '');
     if (!title) return;
+    const phone = draft.kind === 'Person' ? normalizePhone(draft.phone ?? '') : undefined;
+    if (draft.kind === 'Person') {
+      if (!phone) {
+        setMessage('Enter a phone number with country code, for example +91 98765 43210.');
+        return;
+      }
+      const match = phone && entriesRef.current.find(item => item.kind === 'Person' && item.phone === phone);
+      if (match) {
+        setMessage(match.title + ' already has this phone number. Open their profile in People.');
+        return;
+      }
+      if (title.length > 100 || draft.detail.trim().length > 80) {
+        setMessage('Use up to 100 characters for the name and 80 for the relationship.');
+        return;
+      }
+    }
+    if (draft.kind === 'Memory' && (title.length > 140 || draft.detail.trim().length > 3000)) {
+      setMessage('Use up to 140 characters for the title and 3000 for the memory.');
+      return;
+    }
     if (draft.kind === 'Item' && !draft.detail.trim()) {
       setMessage('Add the place where you left this item.');
       return;
@@ -105,7 +126,10 @@ export function useLibrary(setMessage: (message: string) => void, preferences: A
       const createdAt = Date.now();
       const entry: Entry = {
         id: createdAt + '-' + Math.random().toString(36).slice(2), createdAt,
-        kind: draft.kind, title, detail: draft.detail.trim(),
+        kind: draft.kind, title, detail: draft.detail.trim(), phone,
+        ...(draft.kind === 'Memory' && {
+          personId: draft.personId, triggerPhrase: draft.triggerPhrase?.trim(),
+        }),
       };
       try {
         if (draft.photo) {

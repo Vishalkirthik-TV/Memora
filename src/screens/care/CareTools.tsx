@@ -10,6 +10,7 @@ import {
 import { GroupedCard } from '../../components/ui';
 import { Body, Button, Choice, Choices, Field, Icon, IconButton, Notice, Section } from '../../ui/controls';
 import { useTheme } from '../../ui/theme';
+import { AboutMeCard } from './AboutMeCard';
 
 export type CareStore = ReturnType<typeof useCare> & { data: CareData };
 
@@ -395,7 +396,7 @@ function AboutCard({ store }: { store: CareStore }) {
 
   return (
     <Panel>
-      <Section>About you</Section>
+      <Section>Your details</Section>
       {draft ? (
         <>
           <LabeledField label="Your name" value={draft.name}
@@ -434,6 +435,7 @@ export function CareHelp({ store }: { store: CareStore }) {
       <EmergencyCard store={store} />
       <ContactsCard store={store} />
       <MedicalCard store={store} />
+      <AboutMeCard store={store} />
       <AboutCard store={store} />
     </>
   );

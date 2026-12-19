@@ -13,6 +13,7 @@ import { EntryList } from '../../ui/entries';
 import { useTheme } from '../../ui/theme';
 import { ActivityGame, GuidedActivity } from './Activities';
 import { CareHelp, CareLog, CareReport, CareRoutine } from './CareTools';
+import { VoiceCheck } from './VoiceCheck';
 import { ActivityArt, Reveal, type CareTone } from './CareMotion';
 import { GardenPairs } from './GardenPairs';
 import { GardenTrail } from './GardenTrail';
@@ -23,7 +24,7 @@ import { CharmStacks } from './CharmStacks';
 import { PhotoRecall } from './PhotoRecall';
 import { LanternDetails } from './LanternDetails';
 
-type Page = 'Care' | 'Familiar circle' | 'Daily log' | 'Daily routine' | 'Safety & help' | 'Care summary' | CareActivity;
+type Page = 'Care' | 'Familiar circle' | 'Daily log' | 'Daily routine' | 'Safety & help' | 'Care summary' | 'Voice check' | CareActivity;
 type Tile = { page: Page; icon: IconName; detail: string; tone: CareTone };
 const games: Tile[] = [
   { page: 'Mosaic workshop', icon: 'extension-puzzle-outline', detail: 'Fit colored tiles into a shape.', tone: 'blue' },
@@ -49,7 +50,9 @@ const tools: Tile[] = [
   { page: 'Daily log', icon: 'journal-outline', detail: 'Keep notes about the day.', tone: 'sage' },
   { page: 'Daily routine', icon: 'calendar-outline', detail: 'Plan tasks and log what’s done.', tone: 'blue' },
   { page: 'Care summary', icon: 'document-text-outline', detail: 'Review and share the past seven days.', tone: 'lilac' },
+  { page: 'Voice check', icon: 'mic-outline', detail: 'A 60-second speech check with a trend.', tone: 'blue' },
 ];
+const voiceTile: Tile = { page: 'Voice check', icon: 'mic-outline', detail: 'Describe a picture for 60 seconds.', tone: 'blue' };
 const helpTile: Tile = { page: 'Safety & help', icon: 'shield-checkmark-outline', detail: 'Emergency call, trusted contacts, and medical ID.', tone: 'sand' };
 const visualPuzzles = new Set<Page>(['Mosaic workshop', 'Charm stacks', 'Photo recall', 'Lantern details']);
 
@@ -237,6 +240,8 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
                 {prompts.map(renderTile)}
                 <Section>Take a quiet moment</Section>
                 {calm.map(renderTile)}
+                <Section>Weekly check-in</Section>
+                {renderTile(voiceTile)}
               </>
             )}
             {renderTile(helpTile)}
@@ -271,6 +276,7 @@ export function Care({ store, entries, onOpenEntry, onReminder, onAddPerson, onA
       {page === 'Daily routine' && <CareRoutine store={readyStore} onReminder={onReminder} />}
       {page === 'Safety & help' && <CareHelp store={readyStore} />}
       {page === 'Care summary' && <CareReport data={store.data} />}
+      {page === 'Voice check' && <VoiceCheck />}
     </>
   );
 }

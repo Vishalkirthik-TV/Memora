@@ -344,6 +344,7 @@ select:focus-visible {
 .auth-form input:not([type='checkbox']),
 .modal-form input,
 .modal-form textarea,
+.auth-form select,
 .modal-form select {
   width: 100%;
   border: 1px solid var(--control-border);
@@ -360,6 +361,7 @@ select:focus-visible {
 .auth-form input:not([type='checkbox']):focus,
 .modal-form input:focus,
 .modal-form textarea:focus,
+.auth-form select:focus,
 .modal-form select:focus {
   outline: none;
   border-color: var(--primary-orange);

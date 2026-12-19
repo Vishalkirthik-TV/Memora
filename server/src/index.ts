@@ -5,9 +5,12 @@ import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
 import { pool } from './db.js';
+import circleRouter from './routes/circle.js';
+import { CircleError } from './circles.js';
+import { ZodError } from 'zod';
 import authRouter from './routes/auth.js';
 import memoriesRouter from './routes/memories.js';
-import mobileSyncRouter from './routes/mobileSync.js';
+import mobileSyncRouter, { extensionRouter } from './routes/mobileSync.js';
 import peopleRouter from './routes/people.js';
 import { PhotoStorageError } from './storage/objectStorage.js';
 
@@ -16,12 +19,17 @@ app.disable('x-powered-by');
 if (config.isProduction) app.set('trust proxy', 1);
 
 app.use(helmet());
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 app.use(cors({
   origin: config.webOrigin,
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Authorization', 'Content-Type', 'X-Photo-Kind', 'X-Photo-Client-Id'],
+  allowedHeaders: ['Authorization', 'Content-Type', 'X-Photo-Kind', 'X-Photo-Client-Id', 'X-Care-Circle'],
 }));
+app.use(['/api/mobile/sync', '/api/extension/sync'], express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '32kb' }));
 app.use(cookieParser());
 
@@ -46,10 +54,12 @@ app.get('/api/health', async (_request, response) => {
   }
 });
 
+app.use('/api/circle', circleRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/people', peopleRouter);
 app.use('/api/memories', memoriesRouter);
 app.use('/api/mobile', mobileSyncRouter);
+app.use('/api/extension', extensionRouter);
 
 app.use((_request, response) => {
   response.status(404).json({ error: 'This API route does not exist.' });
@@ -60,12 +70,22 @@ const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, n
     next(error);
     return;
   }
+  if (error instanceof CircleError || error instanceof ZodError) {
+    response.status(error instanceof CircleError ? error.status : 400).json({
+      error: error instanceof CircleError ? error.message : error.issues[0]?.message || 'Check your details.',
+    });
+    return;
+  }
+  if (error && typeof error === 'object' && 'constraint' in error && error.constraint === 'people_owner_phone_idx') {
+    response.status(409).json({ error: 'A person with this phone number already exists. Open their profile to add a memory.' });
+    return;
+  }
   if (error instanceof PhotoStorageError) {
     response.status(error.status).json({ error: error.message });
     return;
   }
   if (typeof error === 'object' && error !== null && 'status' in error && error.status === 413) {
-    response.status(413).json({ error: 'Photos must be 8 MB or smaller.' });
+    response.status(413).json({ error: _request.path.endsWith('/sync') ? 'Too much data for one sync.' : 'Photos must be 8 MB or smaller.' });
     return;
   }
   console.error('API request failed', error);

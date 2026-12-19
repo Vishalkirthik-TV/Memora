@@ -7,7 +7,7 @@ interface MemoriesSectionProps {
   memories: Memory[];
   onAdd: () => void;
   onEdit: (memory: Memory) => void;
-  onDelete: (memory: Memory) => void;
+  onDelete?: (memory: Memory) => void;
 }
 
 export default function MemoriesSection({ memories, onAdd, onEdit, onDelete }: MemoriesSectionProps) {
@@ -55,9 +55,9 @@ export default function MemoriesSection({ memories, onAdd, onEdit, onDelete }: M
                 <button className="icon-button" aria-label={`Edit ${memory.title}`} onClick={() => onEdit(memory)}>
                   <Icon name="edit" size={17} />
                 </button>
-                <button className="icon-button danger-hover" aria-label={`Delete ${memory.title}`} onClick={() => onDelete(memory)}>
+                {onDelete && <button className="icon-button danger-hover" aria-label={`Delete ${memory.title}`} onClick={() => onDelete(memory)}>
                   <Icon name="trash" size={17} />
-                </button>
+                </button>}
               </div>
             </article>
           ))}

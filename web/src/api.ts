@@ -1,6 +1,8 @@
 import type { Memory, MemoryInput, Person, PersonInput, User } from './types';
 
-const apiBaseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+let activeCircle: string | undefined;
+export function selectCircle(id?: string) { activeCircle = id; }
+const apiBaseUrl = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -17,6 +19,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       credentials: 'include',
       headers: {
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(activeCircle && /^\/api\/(people|memories)/.test(path) ? { 'X-Care-Circle': activeCircle } : {}),
         ...init.headers,
       },
     });
@@ -44,10 +47,10 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
-  register: (displayName: string, email: string, password: string) =>
+  register: (email: string, password: string) =>
     apiRequest<{ user: User }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ displayName, email, password, cloudConsent: true }),
+      body: JSON.stringify({ email, password, cloudConsent: true }),
     }),
   logout: () => apiRequest<void>('/api/auth/logout', { method: 'POST' }),
 };

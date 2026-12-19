@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { inviteFrom } from './shared/useCircle';
+import { CircleScreen } from './src/screens/CircleScreen';
 import * as Network from 'expo-network';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { inferNote, type Entry, type Kind } from './memory';
@@ -13,7 +16,7 @@ import { useCare } from './src/features/care';
 import { useDictation } from './src/features/voice';
 import { discardRecording, useAndroidRecording } from './src/features/recording';
 import {
-  loadLocalAccount,
+  loadLocalAccount, saveAccountProfile,
   readSyncMetadata,
   signOut as signOutCloud,
   synchronizeEntries,
@@ -56,6 +59,12 @@ function NeoMemoryApp() {
   const safePlace = useSafePlace();
   const care = useCare();
   const [account, setAccount] = useState<LocalAccount>();
+  const [circleOpen, setCircleOpen] = useState(false);
+  const [invitation, setInvitation] = useState('');
+  function clearInvite() {
+    setInvitation('');
+    void SecureStore.deleteItemAsync('neo.invite').catch(() => {});
+  }
   const [accountReady, setAccountReady] = useState(false);
   const [syncMetadata, setSyncMetadata] = useState<SyncMetadata>({
     consented: false, photoConsented: false, syncedClientIds: [],
@@ -114,6 +123,7 @@ function NeoMemoryApp() {
   const runCloudSync = useCallback(async () => {
     const activeAccount = accountRef.current;
     const metadata = syncMetadataRef.current;
+    if (activeAccount?.user.setup === 'started' || activeAccount?.user.role === 'caregiver') return;
     if (!activeAccount || !metadata.consented || !libraryReadyRef.current || libraryBusyRef.current ||
       localMutation.current || syncRunning.current) return;
     if (metadata.ownerId && metadata.ownerId !== activeAccount.user.id) {
@@ -134,6 +144,7 @@ function NeoMemoryApp() {
         syncMetadataRef.current = next;
         setSyncMetadata(next);
       });
+      if (accountRef.current?.user.id !== activeAccount.user.id) return;
       const latestMetadata = syncMetadataRef.current;
       const pendingDeletes = latestMetadata.deleted.filter(item =>
         !metadata.deleted.some(sent => JSON.stringify(sent) === JSON.stringify(item)));
@@ -181,6 +192,7 @@ function NeoMemoryApp() {
       syncMetadataRef.current = nextMetadata;
       setSyncMetadata(nextMetadata);
       setSyncStatus(nextMetadata.deleted.length ? 'error' : 'synced');
+      if (result.message) setSyncMessage(result.message);
       if (nextMetadata.deleted.length) setSyncMessage('Some new changes are still waiting to sync.');
     } catch (syncError) {
       setSyncStatus('error');
@@ -261,7 +273,7 @@ function NeoMemoryApp() {
       const { draft } = current;
       const update = draft.title || draft.detail
         ? { detail: [draft.detail, text].filter(Boolean).join('\n') }
-        : draft.kind === 'Memory' ? inferNote(text) : { title: text };
+        : draft.kind === 'Memory' ? { ...inferNote(text), ...(draft.personId && { kind: 'Memory' as const }) } : { title: text };
       return { name: 'editor', draft: { ...draft, ...update } };
     });
   }, setMessage);
@@ -283,6 +295,13 @@ function NeoMemoryApp() {
   useEffect(() => {
     function receiveUrl(url: string | null) {
       if (!url) return;
+      const token = inviteFrom(url);
+      if (token && url.startsWith('memora://join')) {
+        setInvitation(token); setCircleOpen(true);
+        void SecureStore.setItemAsync('neo.invite',token).catch(() => {});
+        if (!accountRef.current) setRoute({ name:'account' });
+        return;
+      }
       const capture = /^memora:\/\/capture\/(start|stop)(?:[?#]|$)/.exec(url);
       if (capture) {
         const action = capture[1] as CaptureAction;
@@ -303,7 +322,8 @@ function NeoMemoryApp() {
       }
     }
     const subscription = Linking.addEventListener('url', event => receiveUrl(event.url));
-    void Linking.getInitialURL().then(receiveUrl)
+    void Promise.all([Linking.getInitialURL(), SecureStore.getItemAsync('neo.invite')])
+      .then(([url, saved]) => receiveUrl(url || (saved ? 'memora://join?invite=' + saved : null)))
       .catch(() => setMessage('The widget request could not be opened.'));
     return () => subscription.remove();
   }, [setMessage]);
@@ -382,6 +402,7 @@ function NeoMemoryApp() {
 
   function acceptAccount(nextAccount: LocalAccount) {
     setAccount(nextAccount);
+    if (nextAccount.user.setup === "started" || invitation) setCircleOpen(true);
     setSyncStatus(syncMetadataRef.current.ownerId && syncMetadataRef.current.ownerId !== nextAccount.user.id
       ? 'wrong-account'
       : syncMetadataRef.current.consented ? 'offline' : 'needs-consent');
@@ -403,7 +424,7 @@ function NeoMemoryApp() {
     if (!current.consented) {
       Alert.alert(
         'Sync people and memories?',
-        'This uploads the people and memories saved on this phone to your account so they can appear on the website. Items, reminders, photos, and recordings stay on this phone.',
+        'This shares people, phone numbers and memories with your account, website and linked call companion. Items, reminders, photos, and recordings stay on this phone.',
         [
           { text: 'Not now', style: 'cancel' },
           {
@@ -437,7 +458,7 @@ function NeoMemoryApp() {
     }
     Alert.alert(
       'Sync photos privately?',
-      'Photos attached to people and memories will be uploaded to private Cloudflare storage and shown on your website when signed in. They will not be public. Photos are personal information; only continue if you want them stored in your cloud account.',
+      'Photos attached to people and memories will be shared between your phone and your private account. The call companion can import them with separate permission. They will not be public. Photos are personal information; only continue if you want them stored in your cloud account.',
       [
         { text: 'Keep photos on this phone', style: 'cancel' },
         {
@@ -462,6 +483,7 @@ function NeoMemoryApp() {
     try {
       const revoked = await signOutCloud(activeAccount);
       setAccount(undefined);
+      setCircleOpen(false); clearInvite();
       setSyncStatus('offline');
       setSyncMessage(revoked ? '' : 'Signed out on this phone. The server session could not be revoked while offline and will expire automatically.');
       setRoute({ name: 'profile' });
@@ -472,7 +494,7 @@ function NeoMemoryApp() {
     }
   }
 
-  function newDraft(kind: Kind, prefill?: Pick<Draft, 'title' | 'detail'>) {
+  function newDraft(kind: Kind, prefill?: Pick<Draft, 'title' | 'detail' | 'personId'>) {
     setMessage('');
     setRoute({ name: 'editor', draft: { kind, title: '', detail: '', delay: 60, ...prefill } });
   }
@@ -520,7 +542,9 @@ function NeoMemoryApp() {
     const ownsLocalSync = metadata.consented && metadata.ownerId &&
       (!activeAccount || metadata.ownerId === activeAccount.user.id);
     const deleted = ownsLocalSync
-      ? remoteMatch && remoteMatch[2] && (entry.kind === 'Person' || entry.kind === 'Memory')
+      ? entry.cloudId && (entry.kind === 'Person' || entry.kind === 'Memory')
+        ? { kind: entry.kind, remoteId: entry.cloudId, clientId: entry.id, photoUploaded }
+        : remoteMatch && remoteMatch[2] && (entry.kind === 'Person' || entry.kind === 'Memory')
         ? { kind: entry.kind, remoteId: remoteMatch[2] }
         : (syncedLocally || photoUploaded) && (entry.kind === 'Person' || entry.kind === 'Memory')
           ? { kind: entry.kind, clientId: entry.id, photoUploaded }
@@ -561,6 +585,16 @@ function NeoMemoryApp() {
       localMutation.current = false;
     }
     if (deleted) void runCloudSync();
+  }
+
+  if (account && (circleOpen || account.user.setup === 'started' ||
+      (account.user.setup === 'complete' && account.user.role === 'caregiver'))) {
+    return <CircleScreen key={account.user.id} account={account} invite={invitation} clearInvite={clearInvite}
+      signOut={() => void disconnectAccount()} onHome={profile => {
+        const user = { ...account.user, setup:profile.setup, role:profile.role, displayName:profile.name };
+        void saveAccountProfile(user).catch(() => setMessage('Could not refresh the local account.'));
+        setAccount({...account,user}); setCircleOpen(false); setRoute({name:'profile'});
+      }} />;
   }
 
   const mode = route.name === 'editor' ? 'note' : 'find';
@@ -642,7 +676,7 @@ function NeoMemoryApp() {
               onAddPerson={() => newDraft('Person')} onAddMemory={() => newDraft('Memory')}
               onReminder={item => newDraft('Reminder', { title: item.title, detail: item.when })} />}
           {route.name === 'editor' && (
-            <Editor draft={route.draft} busy={library.busy} voice={voiceControls} onChange={changeDraft}
+            <Editor entries={library.entries} draft={route.draft} busy={library.busy} voice={voiceControls} onChange={changeDraft}
               preferences={preferences.preferences}
               onTranscribe={draftAudio && android ? () => void dictation.listen('note', draftAudio) : undefined}
               onSave={() => void save(route.draft)} onPhoto={async camera => {
@@ -661,8 +695,9 @@ function NeoMemoryApp() {
               }} onStop={() => void recorder.stop()} />
           )}
           {route.name === 'entry' && (
-            <EntryDetail entry={route.entry} entries={library.entries} busy={library.busy}
-              onOpen={openEntry} onDelete={() => void remove(route.entry)} />
+            <EntryDetail entry={library.entries.find(item => item.id === route.entry.id) ?? route.entry}
+              onAddMemory={() => newDraft('Memory', { title: '', detail: '', personId: route.entry.id })} entries={library.entries} busy={library.busy}
+              onOpen={openEntry} onDelete={() => void remove(library.entries.find(item => item.id === route.entry.id) ?? route.entry)} />
           )}
           {route.name === 'settings' && (
             <Settings android={android} onOpenVolumeSettings={() => {
@@ -682,6 +717,8 @@ function NeoMemoryApp() {
               safePlace={safePlace}
             />
           )}
+          {account && (route.name === 'settings' || route.name === 'profile') &&
+            <Button label="Care Circle and profile" icon="people-outline" onPress={() => setCircleOpen(true)} />}
           {route.name === 'profile' && (!accountReady || !syncMetadataReady) && (
             <Title>Loading profile…</Title>
           )}
@@ -689,8 +726,6 @@ function NeoMemoryApp() {
             <ProfileScreen
               user={account?.user}
               metadata={syncMetadata}
-              hasLocalPhotos={library.entries.some(entry =>
-                (entry.kind === 'Person' || entry.kind === 'Memory') && Boolean(entry.photo))}
               photosConsented={syncMetadata.photoConsented ?? false}
               status={account && syncMetadata.ownerId && syncMetadata.ownerId !== account.user.id
                 ? 'wrong-account'

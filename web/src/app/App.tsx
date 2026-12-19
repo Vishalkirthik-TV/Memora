@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, authApi } from '../api';
 import BrandLogo from '../components/BrandLogo';
 import AuthScreen from '../features/auth/AuthScreen';
-import Dashboard from '../features/dashboard/Dashboard';
+import CircleHub, { captureInvite } from '../features/circle/CircleHub';
+
 import LandingPage from '../pages/LandingPage';
 import type { User } from '../types';
+
+captureInvite();
 
 type Theme = 'light' | 'dark';
 type AuthMode = 'login' | 'register';
@@ -48,6 +51,16 @@ export default function App() {
     }
     setScreen(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const handleInvite = () => {
+      if (!location.hash.startsWith('#invite=')) return;
+      captureInvite();
+      location.reload();
+    };
+    window.addEventListener('hashchange', handleInvite);
+    return () => window.removeEventListener('hashchange', handleInvite);
   }, []);
 
   useEffect(() => {
@@ -117,7 +130,7 @@ export default function App() {
   }
 
   if (user && screen === 'dashboard') {
-    return <Dashboard user={user} onSignOut={signOut} onOpenLanding={openLanding} theme={theme} onToggleTheme={updateTheme} />;
+    return <CircleHub key={user.id} user={user} onSignOut={signOut} onOpenLanding={openLanding} theme={theme} onToggleTheme={updateTheme} />;
   }
 
   if (screen === 'auth') {

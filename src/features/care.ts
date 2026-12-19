@@ -20,12 +20,19 @@ export type MedicalInfo = {
   medications: string;
   notes: string;
 };
+export type AboutMe = {
+  likes: string;
+  fears: string;
+  calming: string;
+  communication: string;
+};
 export type HelpCard = {
   name: string;
   details: string;
   emergencyNumber: string;
   contacts: EmergencyContact[];
   medical: MedicalInfo;
+  about: AboutMe;
 };
 type Activity = { name: CareActivity; at: number };
 
@@ -42,8 +49,10 @@ export const defaultEmergencyNumber = '112';
 const emptyMedical: MedicalInfo = {
   bloodType: '', allergies: '', conditions: '', medications: '', notes: '',
 };
+const emptyAbout: AboutMe = { likes: '', fears: '', calming: '', communication: '' };
 const emptyHelp: HelpCard = {
-  name: '', details: '', emergencyNumber: defaultEmergencyNumber, contacts: [], medical: emptyMedical,
+  name: '', details: '', emergencyNumber: defaultEmergencyNumber, contacts: [],
+  medical: emptyMedical, about: emptyAbout,
 };
 
 function text(value: unknown, fallback = '') {
@@ -80,6 +89,8 @@ function normalizeHelp(value: unknown): HelpCard {
   const help = value as Partial<HelpCard> & { contact?: unknown; phone?: unknown };
   const medical: Partial<MedicalInfo> =
     help.medical && typeof help.medical === 'object' ? help.medical : {};
+  const about: Partial<AboutMe> =
+    help.about && typeof help.about === 'object' ? help.about : {};
   return {
     name: text(help.name),
     details: text(help.details),
@@ -91,6 +102,12 @@ function normalizeHelp(value: unknown): HelpCard {
       conditions: text(medical.conditions),
       medications: text(medical.medications),
       notes: text(medical.notes),
+    },
+    about: {
+      likes: text(about.likes),
+      fears: text(about.fears),
+      calming: text(about.calming),
+      communication: text(about.communication),
     },
   };
 }

@@ -411,6 +411,21 @@ async function renderProfile(id) {
     ? h("ul", { class: "starters" }, p.conversation_starters.map((s) => h("li", {}, icon("message"), s)))
     : h("p", { class: "empty-line" }, "None added.");
 
+  const phoneField = h("input", { type: "tel", value: p.phone || "", placeholder: "+91 98765 43210" });
+  const savePhone = h("button", { type: "button", class: "btn", onclick: () => guard(savePhone, async () => {
+    await api("/profiles/" + id, patchJson({ phone: phoneField.value }));
+    toast("Phone saved"); await reload();
+  }) }, "Save phone");
+  const enroll = filePicker("Enroll face locally", async (files) => {
+    if (!files.length) return;
+    const data = new FormData();
+    data.append("photos", files[0]);
+    try {
+      await api("/profiles/" + id + "/enroll", { method: "POST", body: data });
+      await reload(); toast("Face enrolled");
+    } catch (error) { toast(error.message, true); }
+  });
+
   // Birthday editor
   const bdayInput = h("input", { type: "date", value: birthdayInputValue(p.birthday) });
   const saveBdayBtn = h("button", { type: "submit", class: "btn primary" }, icon("check"), "Save birthday");
@@ -455,6 +470,10 @@ async function renderProfile(id) {
         h("div", { class: "card-head" }, h("h2", { id: "facts-h" }, "Facts"), h("span", { class: "count" }, p.facts.length)),
         factList, factForm),
       h("div", { class: "stack" },
+        !p.is_self ? h("section", { class: "card stack" },
+          field("Phone with country code", phoneField, { hint: "Used to match this person across devices." }),
+          savePhone, !p.embedding_count ? h("div", { class: "stack" },
+            h("p", {}, "Face recognition pending. Choose a clear photo with permission."), enroll) : null) : null,
         h("section", { class: "card", "aria-labelledby": "photos-h" },
           h("div", { class: "card-head" }, h("h2", { id: "photos-h" }, "Display photos"), h("span", { class: "count" }, p.photos.length)),
           thumbs, picker, stage),
@@ -475,6 +494,8 @@ async function renderAdd() {
   const starters = h("textarea", { rows: 4, placeholder: "How is Max doing?\nHow was the football match?" });
   const fName = field("Name", name);
   const fRel = field("Relationship", rel);
+  const phone = h("input", { type: "tel", placeholder: "+91 98765 43210" });
+  const fPhone = field("Phone with country code", phone, { hint: "Required for sync. Leave blank for a local-only profile." });
   const fBday = field("Birthday", bday);
   const fStarters = field("Conversation starters", starters, { hideLabel: true });   // the step title already says it
 
@@ -509,12 +530,16 @@ async function renderAdd() {
   const steps = [
     {
       title: "Who is this?",
-      body: [fName, fRel, fBday,
+      body: [fName, fRel, fPhone, fBday,
         h("label", { class: "check" }, isSelf, h("span", {}, "This is the patient"))],
       validate() {
         const invalid = [];
         if (!name.value.trim()) { fName.setError("Enter a name."); invalid.push(name); }
         if (!rel.value.trim()) { fRel.setError("Enter a relationship."); invalid.push(rel); }
+        if (!isSelf.checked && phone.value.trim() &&
+            !/^\+[1-9]\d{6,14}$/.test(phone.value.replace(/[\s().-]/g, "").replace(/^00/, "+"))) {
+          fPhone.setError("Include the country code, for example +91 98765 43210."); invalid.push(phone);
+        }
         return invalid[0];
       }
     },
@@ -579,6 +604,7 @@ async function renderAdd() {
         fd.append("name", name.value);
         fd.append("relationship", rel.value);
         fd.append("is_self", isSelf.checked);
+        if (!isSelf.checked && phone.value.trim()) fd.append("phone", phone.value);
         if (bday.value) fd.append("birthday", bday.value);
         fd.append("conversation_starters", JSON.stringify(starters.value.split("\n").map((s) => s.trim()).filter(Boolean)));
         for (const f of photos) fd.append("photos", f);

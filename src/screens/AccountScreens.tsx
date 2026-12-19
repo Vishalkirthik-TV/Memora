@@ -29,7 +29,6 @@ export function AccountScreen({
 }) {
   const theme = useTheme();
   const [mode, setMode] = useState<AuthMode>('login');
-  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [cloudConsent, setCloudConsent] = useState(false);
@@ -49,7 +48,7 @@ export function AccountScreen({
 
     setBusy(true);
     try {
-      const account = await authenticate(mode, { displayName, email, password });
+      const account = await authenticate(mode, { email, password });
       onAuthenticated(account);
     } catch (submitError) {
       setError(
@@ -92,19 +91,6 @@ export function AccountScreen({
           }}
         />
 
-        {mode === 'register' && (
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: theme.text }]}>Your name</Text>
-            <Field
-              accessibilityLabel="Your name"
-              autoComplete="name"
-              autoCapitalize="words"
-              value={displayName}
-              onChangeText={setDisplayName}
-              maxLength={80}
-            />
-          </View>
-        )}
         <View style={styles.fieldGroup}>
           <Text style={[styles.label, { color: theme.text }]}>
             Email address
@@ -153,8 +139,7 @@ export function AccountScreen({
               )}
             </View>
             <Text style={[styles.consentText, { color: theme.muted }]}>
-              I understand that details I choose to sync are stored in my account’s
-              cloud database.
+              I agree to private cloud storage for my profile photo and details. My Care Circle can see the information I share.
             </Text>
           </Pressable>
         )}
@@ -193,7 +178,6 @@ export function ProfileScreen({
   status,
   message,
   busy,
-  hasLocalPhotos,
   photosConsented,
   onConnect,
   onEnablePhotoSync,
@@ -205,7 +189,6 @@ export function ProfileScreen({
   status: SyncStatus;
   message: string;
   busy: boolean;
-  hasLocalPhotos: boolean;
   photosConsented: boolean;
   onConnect: () => void;
   onEnablePhotoSync: () => void;
@@ -289,7 +272,7 @@ export function ProfileScreen({
                   onPress={onSync}
                 />
               )}
-              {hasLocalPhotos && !photosConsented && status !== 'wrong-account' && (
+              {!photosConsented && status !== 'wrong-account' && (
                 <>
                   <Body>
                     Photos stay on this phone unless you separately enable private

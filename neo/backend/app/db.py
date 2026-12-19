@@ -31,6 +31,21 @@ def init_db(db_path: Path | str) -> sqlite3.Connection:
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(profiles)")}
     if "birthday" not in cols:
         conn.execute("ALTER TABLE profiles ADD COLUMN birthday TEXT")
+    for name in ("phone", "cloud_id", "synced_phone", "synced_birthday", "portrait_revision"):
+        if name not in cols:
+            conn.execute(f"ALTER TABLE profiles ADD COLUMN {name} TEXT")
+    if "cloud_id" not in {r["name"] for r in conn.execute("PRAGMA table_info(facts)")}:
+        conn.execute("ALTER TABLE facts ADD COLUMN cloud_id TEXT")
+    if "photo_shared" not in {r["name"] for r in conn.execute("PRAGMA table_info(facts)")}:
+        conn.execute("ALTER TABLE facts ADD COLUMN photo_shared INTEGER NOT NULL DEFAULT 0")
+    conn.executescript("""
+        CREATE UNIQUE INDEX IF NOT EXISTS familiar_phone ON profiles(phone) WHERE is_self = 0;
+        CREATE UNIQUE INDEX IF NOT EXISTS profile_cloud_id ON profiles(cloud_id);
+        CREATE UNIQUE INDEX IF NOT EXISTS fact_cloud_id ON facts(cloud_id);
+        CREATE TABLE IF NOT EXISTS cloud_owner (
+            singleton INTEGER PRIMARY KEY CHECK(singleton = 1), user_id TEXT NOT NULL
+        );
+    """)
     conn.commit()
     return conn
 

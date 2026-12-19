@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import uuid
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Body, File, Form, HTTPException, Request, Response, UploadFile
@@ -50,6 +51,7 @@ def _profile_dict(conn, row) -> dict:
     return {
         "id": row["id"],
         "name": row["name"],
+        "phone": row["phone"],
         "relationship": row["relationship"],
         "is_self": bool(row["is_self"]),
         "birthday": row["birthday"],
@@ -75,28 +77,16 @@ async def list_profiles(request: Request):
     return [_profile_dict(conn, r) for r in rows]
 
 
-@router.post("/profiles", status_code=201)
-async def create_profile(
-    request: Request,
-    name: str = Form(...),
-    relationship: str = Form(...),
-    is_self: bool = Form(False),
-    birthday: str | None = Form(None),
-    conversation_starters: str = Form("[]"),
-    photos: list[UploadFile] = File(...),
-):
-    if not name.strip() or not relationship.strip():
-        raise HTTPException(422, "name and relationship must not be empty")
-    try:
-        clean_birthday = calendar_events.normalize_birthday(birthday)
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-    try:
-        starters = json.loads(conversation_starters)
-        if not isinstance(starters, list) or not all(isinstance(s, str) for s in starters):
-            raise ValueError
-    except ValueError:
-        raise HTTPException(422, "conversation_starters must be a JSON array of strings")
+def normalize_phone(value: str) -> str:
+    number = re.sub(r"[\s().-]", "", value)
+    if number.startswith("00"):
+        number = "+" + number[2:]
+    if not re.fullmatch(r"\+[1-9][0-9]{6,14}", number):
+        raise HTTPException(422, "Include a country code, for example +91 98765 43210.")
+    return number
+
+
+async def face_embeddings(request, photos):
     if not 1 <= len(photos) <= 3:
         raise HTTPException(422, "Upload 1 to 3 photos")
 
@@ -113,20 +103,68 @@ async def create_profile(
         finally:
             del data
 
+    return pack_embeddings(vectors)
+
+
+@router.post("/profiles/{profile_id}/enroll")
+async def enroll_existing(profile_id: str, request: Request, photos: list[UploadFile] = File(...)):
+    conn = _conn(request)
+    embeddings = await face_embeddings(request, photos)
+    with conn:
+        if not conn.execute("UPDATE profiles SET embeddings=? WHERE id=? AND length(embeddings)=0",
+                            (embeddings, profile_id)).rowcount:
+            raise HTTPException(409, "Profile missing or already enrolled.")
+    request.app.state.index = vision.build_index(conn)
+    return {"enrolled": True}
+
+
+@router.post("/profiles", status_code=201)
+async def create_profile(
+    request: Request,
+    name: str = Form(...),
+    relationship: str = Form(...),
+    is_self: bool = Form(False),
+    phone: str | None = Form(None),
+    birthday: str | None = Form(None),
+    conversation_starters: str = Form("[]"),
+    photos: list[UploadFile] = File(...),
+):
+    phone = normalize_phone(phone) if phone and not is_self else None
+    if not name.strip() or not relationship.strip():
+        raise HTTPException(422, "name and relationship must not be empty")
+    try:
+        clean_birthday = calendar_events.normalize_birthday(birthday)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    try:
+        starters = json.loads(conversation_starters)
+        if not isinstance(starters, list) or not all(isinstance(s, str) for s in starters):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(422, "conversation_starters must be a JSON array of strings")
+    embeddings = await face_embeddings(request, photos)
     pid = str(uuid.uuid4())
     conn = _conn(request)
     with conn:
+        check_phone(conn, phone, pid)
         conn.execute(
-            "INSERT INTO profiles (id, name, relationship, is_self, birthday, conversation_starters, embeddings)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO profiles (id, name, relationship, is_self, birthday, conversation_starters, embeddings, phone)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (pid, name.strip(), relationship.strip(), int(is_self), clean_birthday,
-             json.dumps(starters), pack_embeddings(vectors)))
+             json.dumps(starters), embeddings, phone))
     request.app.state.index = vision.build_index(conn)  # atomic swap of the RAM index
     row = conn.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
     return _profile_dict(conn, row)
 
 
+def check_phone(conn, phone, pid):
+    if phone and conn.execute("SELECT 1 FROM profiles WHERE phone=? AND is_self=0 AND id<>?",
+                              (phone, pid)).fetchone():
+        raise HTTPException(409, "This person already exists. Open their profile in People.")
+
+
 class ProfilePatch(BaseModel):
+    phone: str | None = None
     birthday: str | None = None
 
 
@@ -138,7 +176,15 @@ async def update_profile(profile_id: str, body: ProfilePatch, request: Request):
         raise HTTPException(422, str(e))
     conn = _conn(request)
     with conn:
-        cur = conn.execute("UPDATE profiles SET birthday = ? WHERE id = ?", (clean_birthday, profile_id))
+        current = conn.execute("SELECT * FROM profiles WHERE id=?", (profile_id,)).fetchone()
+        if not current:
+            raise HTTPException(404, "Profile not found")
+        phone = normalize_phone(body.phone) if body.phone is not None else current["phone"]
+        check_phone(conn, phone, profile_id)
+        if "birthday" not in body.model_fields_set:
+            clean_birthday = current["birthday"]
+        cur = conn.execute("UPDATE profiles SET birthday=?, phone=? WHERE id=?",
+                           (clean_birthday, phone, profile_id))
     if cur.rowcount == 0:
         raise HTTPException(404, "Profile not found")
     row = conn.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()

@@ -41,7 +41,7 @@ The web dashboard is a separate Vite app, and the API uses PostgreSQL (Neon work
    npm --prefix web run dev
    ```
 
-   Open the Vite URL (normally `http://localhost:5173`). Set `WEB_ORIGIN` in `server/.env` if the site uses a different origin. For a deployed frontend, set `VITE_API_URL` to the public API origin before building.
+   Open the Vite URL (normally `http://localhost:5173`). Set `WEB_ORIGIN` in `server/.env` if the site uses a different origin. For Vercel, follow the [independent Vercel CLI deployment guide](VERCEL.md). The production website forwards /api requests to API_ORIGIN.
 
 The website requires account creation and clearly asks for consent before saving person or memory details to the cloud database. The mobile app uses the same email/password account, asks separately before syncing people and memories, and requires another explicit choice before uploading photos. Photos are kept in a private Neon Object Storage bucket and shown on the website through short-lived signed URLs. The API does not accept audio recordings or video.
 
@@ -54,6 +54,41 @@ Sign-in tokens are stored in Android SecureStore. The account profile and sync m
 The website also includes all 13 activities from the mobile app: 8 games, 3 quick prompts, and 2 calm activities. Completion history is kept in the current browser only; answers and scores are not saved, and activity history is not synced to the mobile app.
 
 Run `npm --prefix web test` and `npm run web:build` for the website, and `npm --prefix server test` plus `npm run server:check` for the API. A live database connection is required to run migrations or exercise authenticated API routes.
+
+## Profile setup and Care Circles
+
+New accounts choose a role after registration on web or Android. Both roles require private photo storage, a name, birthday and relation. Choose one clear face in a JPG, PNG or WebP photo (at least 160 × 160 pixels, up to 8 MB). Profile photos are separate from optional library photo sync. A replacement in Settings takes effect when you approve the upload. Existing accounts can opt into setup from Care Circle settings.
+
+- Patients confirm their profile to create a circle. Open **Care Circle** on web or **Profile → Care Circle and profile** on Android to share, pause or replace the 8-character code and link. Both expire after 30 days. Replace them after removing someone who still has a copy.
+- Caregivers choose a type and enter their own international phone number. A valid invitation grants access on confirmation. Email requests wait for approval. Sign in to the same account to resume completed steps. An active caregiver is linked to the matching phone within that patient's People list, preserving existing memories. Phone numbers are self-reported. Check the person before approving.
+- For cross-device links, set the server's WEB_ORIGIN to the reachable web origin. Point API_ORIGIN on Vercel and EXPO_PUBLIC_API_URL in Expo at the API. VITE_API_URL is for local Vite development. INVITE_ORIGIN defaults to WEB_ORIGIN. The web app handles /auth#invite=… and offers **Open in mobile app** when signed out. A localhost link works on the development computer only. On a phone, paste the link or enter the join code.
+- Pending or removed caregivers have no directory access. Removing access keeps the existing People record and memories. Previously synced local copies remain on the device.
+
+## Patient sync for calls
+
+1. Apply the server migrations above and start the API and website. Create a **Patient** account on web or mobile. Finish patient setup before syncing. Caregiver and unclassified accounts cannot authorize a call sync. Use the same patient account on each surface. A phone or desktop already linked to another account cannot transfer its directory to the new one.
+2. On mobile, choose **Profile → Choose sync settings**. Add a person with an international phone number such as +1 202 555 0100. Open their profile, tap **Add memory**, enter a detail and optionally enter comma-separated call cues. Use **Sync now**.
+3. Start the local engine in a separate PowerShell terminal with the existing Python 3.11 environment.
+
+   ```powershell
+   Set-Location neo/backend
+   .venv/Scripts/python.exe -m app --debug
+   ```
+
+   The engine uses http://127.0.0.1:4000 by default. For a hosted API set `NEOMEMORY_API_URL` to its HTTPS origin before starting the engine. Use the same service for the mobile and web API URLs.
+4. Load or reload `neo/extension` as an unpacked extension. Choose **Sync to Cloud** in the debug panel or [local caregiver dashboard](http://localhost:8080/caregiver/). Chrome's extension options also open the [sync form](http://localhost:8080/account/). Enter the patient credentials each time. The server verifies the role and consumes a single-use grant. No session is saved by the companion.
+5. In the local directory, supply missing phone numbers and enroll faces with permission. On the website open **People → Refresh** to see changes. Add another fact on the desktop, sync again and pull on the phone to see the return trip.
+
+The first sync with data links the local SQLite directory to that patient. One normalized phone can identify one person per account. Check shared phone numbers before syncing. Existing cloud details win on a first match. The patient's profile syncs separately to local Self. The desktop skips other people without numbers, unlinked memories and unapproved suggestions. Empty syncs still check for remote additions. Deletions do not propagate through the desktop bridge. A deleted local copy can reappear from the cloud. Call media, transcripts and face embeddings stay on the computer.
+
+Desktop photo exchange is optional. Enable face enrollment with permission to process the patient and familiar people locally during sync. Mobile photo sync and the desktop checkboxes are separate. Only attached display photos can be uploaded from the desktop. Profile photo enrollment requires a single visible face. Keep the desktop offline from photo exchange by leaving both boxes clear.
+
+To test the routes with temporary PostgreSQL tables and an in-memory call directory, run from the repo root.
+
+```powershell
+$env:TEST_NEO_PYTHON = (Resolve-Path neo/backend/.venv/Scripts/python.exe).Path
+npm --prefix server run test:sync
+```
 
 ## Try the main flows
 

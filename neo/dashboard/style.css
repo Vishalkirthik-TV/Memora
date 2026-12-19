@@ -397,16 +397,16 @@ img.avatar { box-shadow: 0 0 0 1.5px var(--accent-line), 0 10px 26px rgba(0, 0, 
 .field { display: grid; gap: 6px; align-content: start; margin-bottom: 16px; }
 .field > label { font-size: 13.5px; font-weight: 550; color: var(--ink-2); padding-left: 4px; }
 .optional { font-weight: 400; color: var(--ink-2); }
-input[type="text"], input[type="date"], textarea, .asr-controls select {
+:is(input[type="text"], input[type="tel"]), input[type="date"], textarea, .asr-controls select {
   width: 100%; padding: 11px 14px; border-radius: var(--radius-sm); border: 0;
   background: rgba(5, 6, 9, 0.38); color: var(--ink);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
   font: inherit; font-size: 15px; transition: box-shadow 0.2s, background-color 0.2s;
 }
-input[type="text"]:hover, input[type="date"]:hover, textarea:hover, .asr-controls select:hover {
+:is(input[type="text"], input[type="tel"]):hover, input[type="date"]:hover, textarea:hover, .asr-controls select:hover {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.28);
 }
-input[type="text"]:focus-visible, input[type="date"]:focus-visible, textarea:focus-visible, .asr-controls select:focus-visible {
+:is(input[type="text"], input[type="tel"]):focus-visible, input[type="date"]:focus-visible, textarea:focus-visible, .asr-controls select:focus-visible {
   outline: none; background: rgba(18, 18, 20, 0.85);
   box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px rgba(214, 99, 46, 0.22);
 }

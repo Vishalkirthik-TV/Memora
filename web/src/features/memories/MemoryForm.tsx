@@ -3,16 +3,17 @@ import type { Memory, MemoryInput, Person } from '../../types';
 
 interface MemoryFormProps {
   initial?: Memory;
+  personId?: string;
   people: Person[];
   onSave: (value: MemoryInput) => Promise<void>;
   onClose: () => void;
 }
 
-export default function MemoryForm({ initial, people, onSave, onClose }: MemoryFormProps) {
+export default function MemoryForm({ initial, personId: selectedPerson, people, onSave, onClose }: MemoryFormProps) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [detail, setDetail] = useState(initial?.detail ?? '');
   const [triggerPhrase, setTriggerPhrase] = useState(initial?.triggerPhrase ?? '');
-  const [personId, setPersonId] = useState(initial?.personId ?? '');
+  const [personId, setPersonId] = useState(initial?.personId ?? selectedPerson ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 

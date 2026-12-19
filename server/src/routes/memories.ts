@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
+import { requireDirectory } from '../middleware/circle.js';
 import { pool } from '../db.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { requireAuth } from '../middleware/auth.js';
 import { attachPhotoUrls, deletePhoto } from '../storage/objectStorage.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, requireDirectory);
 
 const memorySchema = z.object({
   title: z.string().trim().min(1, 'Give this memory a short title.').max(140),
@@ -44,7 +45,7 @@ router.get('/', asyncHandler(async (request, response) => {
     `${memorySelect}
      WHERE memories.user_id = $1
      ORDER BY memories.created_at DESC`,
-    [request.authUser!.id],
+    [request.ownerId!],
   );
   response.json({ memories: await attachPhotoUrls(result.rows) });
 }));
@@ -64,7 +65,7 @@ router.post('/', asyncHandler(async (request, response) => {
                created_at AS "createdAt", updated_at AS "updatedAt", photo_key AS "photoKey"`,
     [
       randomUUID(),
-      request.authUser!.id,
+      request.ownerId!,
       parsed.data.personId,
       parsed.data.title,
       parsed.data.detail,
@@ -97,7 +98,7 @@ router.patch('/:id', asyncHandler(async (request, response) => {
                created_at AS "createdAt", updated_at AS "updatedAt", photo_key AS "photoKey"`,
     [
       id.data,
-      request.authUser!.id,
+      request.ownerId!,
       parsed.data.title ?? null,
       parsed.data.detail ?? null,
       parsed.data.triggerPhrase ?? null,
@@ -115,7 +116,7 @@ router.patch('/:id', asyncHandler(async (request, response) => {
   const personResult = memory.personId
     ? await pool.query<{ name: string }>(
       'SELECT name FROM people WHERE id = $1 AND user_id = $2',
-      [memory.personId, request.authUser!.id],
+      [memory.personId, request.ownerId!],
     )
     : undefined;
   response.json({
@@ -132,7 +133,7 @@ router.delete('/:id', asyncHandler(async (request, response) => {
 
   const existing = await pool.query<{ photoKey: string | null }>(
     'SELECT photo_key AS "photoKey" FROM memories WHERE id = $1 AND user_id = $2',
-    [id.data, request.authUser!.id],
+    [id.data, request.ownerId!],
   );
   if (!existing.rows[0]) {
     response.status(404).json({ error: 'This memory could not be found.' });
@@ -142,7 +143,7 @@ router.delete('/:id', asyncHandler(async (request, response) => {
 
   const result = await pool.query(
     'DELETE FROM memories WHERE id = $1 AND user_id = $2 RETURNING id',
-    [id.data, request.authUser!.id],
+    [id.data, request.ownerId!],
   );
   if (!result.rowCount) {
     response.status(404).json({ error: 'This memory could not be found.' });

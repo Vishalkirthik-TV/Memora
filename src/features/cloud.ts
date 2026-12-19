@@ -1,9 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
+import { mergeSnapshot, type CloudSnapshot } from './cloudMerge';
 import type { Entry } from '../../memory';
 
 export interface CloudUser {
+  setup?: 'legacy' | 'started' | 'complete';
+  role?: 'patient' | 'caregiver' | null;
   id: string;
   email: string;
   displayName: string;
@@ -32,23 +35,6 @@ export interface SyncMetadata {
   lastSyncedAt?: string;
 }
 
-interface CloudPerson {
-  id: string;
-  clientId: string | null;
-  name: string;
-  relationship: string;
-  context: string;
-  createdAt: string;
-}
-
-interface CloudMemory {
-  id: string;
-  clientId: string | null;
-  title: string;
-  detail: string;
-  createdAt: string;
-}
-
 const apiBaseUrl = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '');
 const accountKey = 'memora.account.v1';
 const sessionKey = 'memora.session.v1';
@@ -68,7 +54,7 @@ function apiUrl(path: string) {
   return `${apiBaseUrl}${path}`;
 }
 
-async function request<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(apiUrl(path), {
@@ -97,7 +83,7 @@ async function request<T>(path: string, token?: string, init: RequestInit = {}):
 
 export async function authenticate(
   mode: 'login' | 'register',
-  values: { displayName: string; email: string; password: string },
+  values: { email: string; password: string },
 ): Promise<LocalAccount> {
   const result = await request<{ user: CloudUser; token: string }>(`/api/auth/mobile/${mode}`, undefined, {
     method: 'POST',
@@ -115,6 +101,10 @@ export async function authenticate(
     throw new CloudError('Your account could not be saved securely on this device. Please try again.', 0);
   }
   return { user: result.user, token: result.token };
+}
+
+export async function saveAccountProfile(user: CloudUser) {
+  await AsyncStorage.setItem(accountKey, JSON.stringify(user));
 }
 
 export async function loadLocalAccount(): Promise<LocalAccount | undefined> {
@@ -185,7 +175,8 @@ export async function synchronizeEntries(
   entries: readonly Entry[],
   metadata: SyncMetadata,
   onPhotoUploaded?: (clientId: string) => Promise<void>,
-): Promise<{ entries: Entry[]; metadata: SyncMetadata }> {
+): Promise<{ entries: Entry[]; metadata: SyncMetadata; message?: string }> {
+  if (metadata.ownerId && metadata.ownerId !== account.user.id) throw new CloudError('Sign in with the original account.', 403);
   const syncedIds = new Set(metadata.syncedClientIds);
   const localPeople = entries.filter(entry => entry.kind === 'Person' && !entry.id.startsWith('cloud-person:'));
   const localMemories = entries.filter(entry => entry.kind === 'Memory' && !entry.id.startsWith('cloud-memory:'));
@@ -207,7 +198,14 @@ export async function synchronizeEntries(
   }
 
   const deletedClientIds = new Set(metadata.deleted.flatMap(item => item.clientId ? [item.clientId] : []));
-  const result = await request<{ people: CloudPerson[]; memories: CloudMemory[] }>(
+  const peopleById = new Map(entries.filter(item => item.kind === 'Person').map(person => [person.id, person]));
+  const personRef = (id?: string) => {
+    const person = id && peopleById.get(id);
+    if (!person) return undefined;
+    if (person.cloudId) return 'cloud-person:' + person.cloudId;
+    return person.id;
+  };
+  const result = await request<CloudSnapshot>(
     '/api/mobile/sync',
     account.token,
     {
@@ -218,7 +216,8 @@ export async function synchronizeEntries(
           .map(entry => ({
             clientId: entry.id,
             name: entry.title,
-            relationship: entry.detail,
+            phone: entry.phone,
+            relationship: entry.detail.split('\n')[0],
             context: '',
             createdAt: entry.createdAt,
             hasPhoto: metadata.photoConsented && Boolean(entry.photo && uploadedPhotoIds.has(entry.id)),
@@ -228,6 +227,8 @@ export async function synchronizeEntries(
           .map(entry => ({
             clientId: entry.id,
             title: entry.title,
+            personRef: personRef(entry.personId),
+            triggerPhrase: entry.triggerPhrase,
             detail: entry.detail,
             createdAt: entry.createdAt,
             hasPhoto: metadata.photoConsented && Boolean(entry.photo && uploadedPhotoIds.has(entry.id)),
@@ -240,35 +241,22 @@ export async function synchronizeEntries(
     },
   );
 
-  const remoteEntries = [
-    ...result.people.map(person => ({
-      id: person.clientId ?? `cloud-person:${person.id}`,
-      kind: 'Person' as const,
-      title: person.name,
-      detail: [person.relationship, person.context].filter(Boolean).join('\n'),
-      createdAt: parseCloudDate(person.createdAt),
-    })),
-    ...result.memories.map(memory => ({
-      id: memory.clientId ?? `cloud-memory:${memory.id}`,
-      kind: 'Memory' as const,
-      title: memory.title,
-      detail: memory.detail,
-      createdAt: parseCloudDate(memory.createdAt),
-    })),
-  ];
-  const remoteById = new Map(remoteEntries.map(entry => [entry.id, entry]));
-  const serverClientIds = new Set(remoteEntries.filter(entry => !entry.id.startsWith('cloud-')).map(entry => entry.id));
-  const merged = entries.flatMap(entry => {
-    if (entry.kind !== 'Person' && entry.kind !== 'Memory') return [entry];
-    const remote = remoteById.get(entry.id);
-    if (remote) return [{ ...entry, ...remote }];
-    if (entry.id.startsWith(`cloud-${entry.kind.toLowerCase()}:`)) return [];
-    if (syncedIds.has(entry.id)) return [];
-    return [entry];
-  });
-  const mergedIds = new Set(merged.map(entry => entry.id));
-  for (const entry of remoteEntries) {
-    if (!mergedIds.has(entry.id)) merged.push(entry);
+  const { merged, serverClientIds, matches, empty } = mergeSnapshot(entries, result, syncedIds);
+  let photoErrors = 0;
+  if (metadata.photoConsented) {
+    const urls = new Map([...result.people, ...result.memories].map(row => [row.id, row.photoUrl]));
+    for (const entry of merged) {
+      const url = entry.cloudId && urls.get(entry.cloudId);
+      if (!url || entry.photo || !url.startsWith('https://')) continue;
+      try {
+        const target = new File(Paths.document, 'shared-' + entry.cloudId + '.jpg');
+        await File.downloadFileAsync(url, target, { idempotent: true });
+        entry.photo = target.name;
+        syncedPhotoIds.add(entry.id);
+      } catch {
+        photoErrors++;
+      }
+    }
   }
 
   const nextMetadata: SyncMetadata = {
@@ -281,13 +269,10 @@ export async function synchronizeEntries(
     deleted: [],
     lastSyncedAt: new Date().toISOString(),
   };
-  return { entries: merged.sort((a, b) => b.createdAt - a.createdAt), metadata: nextMetadata };
-}
-
-function parseCloudDate(value: string) {
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed)) throw new CloudError('The server returned a record with an invalid date.', 0);
-  return parsed;
+  const message = photoErrors ? 'Text synced. Some photos could not be downloaded. Try syncing again.'
+    : matches ? 'Matched existing people by phone number · ' + matches
+    : empty && !metadata.deleted.length ? 'Nothing to sync yet.' : undefined;
+  return { message, entries: merged.sort((a, b) => b.createdAt - a.createdAt), metadata: nextMetadata };
 }
 
 async function uploadLocalPhoto(account: LocalAccount, entry: Entry) {

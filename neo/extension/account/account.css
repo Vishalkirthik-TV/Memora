@@ -1,0 +1,17 @@
+* { box-sizing: border-box }
+body { margin:0; color-scheme:dark; background:radial-gradient(ellipse at top,#261d19,#0b0b0c 70%) fixed; color:#fafafa; font:16px/1.5 system-ui,sans-serif }
+main { margin:7vh auto; width:min(92%,470px) }
+header { display:flex; justify-content:space-between; padding:0 6px 22px; font-size:18px }
+a, svg { color:#ffab7c }
+a { text-decoration:none; font-size:16px }
+section { padding:clamp(22px,5vw,36px); border-radius:26px; background:#1d1d20; border:1px solid #ffffff20; box-shadow:0 24px 60px #0004 }
+h1 { margin:10px 0; letter-spacing:-1px; font-size:30px }
+p { color:#c9c9d0 }
+input, button { display:block; width:100%; border-radius:13px; padding:14px; font:inherit; margin:6px 0 17px; border:1px solid #ffffff33; background:#29292d }
+button { font-weight:650; color:#23160f; background:#ffa571; border:0; margin:22px 0 0; cursor:pointer }
+button:disabled { opacity:.65; cursor:wait }
+#status { color:#a3e7c5; margin-bottom:0 }
+#status:empty { display:none }
+#status.error { color:#ffb3a9 }
+.choice { display:flex; align-items:baseline; gap:10px; margin-top:14px; font-size:15px }
+.choice input { flex:none; width:18px; height:18px; margin:0; accent-color:#ffa571; align-self:flex-start }

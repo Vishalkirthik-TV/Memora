@@ -28,8 +28,8 @@ const labels: Record<Kind, [string, string]> = {
 };
 const delays = [[15, '15 minutes'], [60, '1 hour'], [1440, '24 hours']] as const;
 
-export function Editor({ draft, onChange, onSave, onPhoto, busy, voice, onTranscribe, preferences }: {
-  draft: Draft; onChange: (values: Partial<Draft>) => void; onSave: () => void;
+export function Editor({ entries, draft, onChange, onSave, onPhoto, busy, voice, onTranscribe, preferences }: {
+  entries: Entry[]; draft: Draft; onChange: (values: Partial<Draft>) => void; onSave: () => void;
   onPhoto: (camera: boolean) => void; busy: boolean; voice: VoiceControls;
   onTranscribe?: () => void; preferences: AppPreferences;
 }) {
@@ -95,6 +95,24 @@ export function Editor({ draft, onChange, onSave, onPhoto, busy, voice, onTransc
         <Field accessibilityLabel={detailLabel} value={draft.detail} editable={!disabled} multiline
           onChangeText={detail => onChange({ detail })} />
       </View>
+      {draft.kind === 'Person' && <View style={styles.formGroup}>
+        <Text style={[styles.label, { color: theme.text }]}>Phone with country code</Text>
+        <Field accessibilityLabel="Phone with country code" value={draft.phone ?? ''} keyboardType="phone-pad"
+          placeholder="+91 98765 43210" editable={!disabled} maxLength={48} onChangeText={phone => onChange({ phone })} />
+        <Body>Include the country code to match this person across devices.</Body>
+      </View>}
+      {draft.kind === 'Memory' && entries.some(item => item.kind === 'Person') && <View style={styles.formGroup}>
+        <Section>Who is this about?</Section>
+        <Choices>
+          {entries.filter(item => item.kind === 'Person').map(person => <Choice key={person.id}
+            label={person.title + (person.phone ? ' · ' + person.phone.slice(-4) : '')}
+            active={draft.personId === person.id} disabled={disabled}
+            onPress={() => onChange({ personId: draft.personId === person.id ? undefined : person.id })} />)}
+        </Choices>
+        {draft.personId && <Field accessibilityLabel="Helpful cue" value={draft.triggerPhrase ?? ''}
+          placeholder="Call cues, e.g. Bruno, dog" editable={!disabled} maxLength={200}
+          onChangeText={triggerPhrase => onChange({ triggerPhrase })} />}
+      </View>}
       {draft.audioUri && !voice.active && (
         <View style={styles.formGroup}>
           <Section>Voice recording</Section>
@@ -168,13 +186,14 @@ export function Editor({ draft, onChange, onSave, onPhoto, busy, voice, onTransc
   );
 }
 
-export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
-  entry: Entry; entries: Entry[]; onOpen: (entry: Entry) => void; onDelete: () => void; busy: boolean;
+export function EntryDetail({ onAddMemory, entry, entries, onOpen, onDelete, busy }: {
+  onAddMemory: () => void; entry: Entry; entries: Entry[]; onOpen: (entry: Entry) => void; onDelete: () => void; busy: boolean;
 }) {
   const theme = useTheme();
   const [confirm, setConfirm] = useState(false);
   const detail = entry.detail === entry.title ? '' : entry.detail;
-  const related = searchEntries(entries.filter(item => item.id !== entry.id), entry.title).slice(0, 3);
+  const connected = entries.filter(item => item.personId === entry.id || item.id === entry.personId);
+  const related = searchEntries(entries.filter(item => item.id !== entry.id && !connected.includes(item)), entry.title).slice(0, 3);
 
   return (
     <>
@@ -185,6 +204,17 @@ export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
       {entry.photo && <Image source={{ uri: photoUri(entry.photo) }} accessibilityLabel={'Photo for ' + entry.title}
         style={[styles.photo, { backgroundColor: theme.peach }]} />}
       {detail && <Text style={[styles.detail, { color: theme.text }]}>{detail}</Text>}
+      {entry.kind === 'Person' && <>
+        {entry.phone && <Body>{entry.phone}</Body>}
+        {entry.birthday && <Body>Birthday · {entry.birthday}</Body>}
+        {entry.conversationStarters?.map((cue, index) => <Body key={index}>{cue}</Body>)}
+        <Button label="Add memory" disabled={busy} onPress={onAddMemory} />
+      </>}
+      {entry.triggerPhrase && <Body>Call cues · {entry.triggerPhrase}</Body>}
+      {connected.length > 0 && <View style={styles.formGroup}>
+        <Section>{entry.kind === 'Person' ? 'Connected memories' : 'Connected person'}</Section>
+        <EntryList entries={connected} onOpen={onOpen} disabled={busy} />
+      </View>}
       {entry.audio && <AudioClip uri={photoUri(entry.audio)} disabled={busy} />}
       <Button label="Read aloud" icon="volume-medium-outline" disabled={busy} onPress={async () => {
         await Speech.stop();
@@ -194,7 +224,7 @@ export function EntryDetail({ entry, entries, onOpen, onDelete, busy }: {
         <Section>Related entries</Section>
         <EntryList entries={related} onOpen={onOpen} disabled={busy} />
       </View>}
-      {confirm ? (
+      {entry.isMember ? <Body>Manage this caregiver in your Care Circle.</Body> : confirm ? (
         <>
           <Body>Delete this {entry.kind.toLowerCase()} from NeoMemory?</Body>
           <Button label="Keep entry" variant="secondary" disabled={busy} onPress={() => setConfirm(false)} />

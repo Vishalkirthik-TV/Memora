@@ -15,15 +15,17 @@ const passwordByteLimit = 72;
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 8,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many sign-in attempts. Please wait a few minutes and try again.' },
 });
 
 const registerSchema = z.object({
-  displayName: z.string().trim().min(1, 'Enter your name.').max(80, 'Name must be 80 characters or fewer.'),
+  displayName: z.string().trim().max(80).optional(),
   email: z.string().trim().email('Enter a valid email address.').max(254),
   password: z.string().min(12, 'Use at least 12 characters.').max(72, 'Password must be 72 characters or fewer.'),
+  role: z.enum(['patient', 'caregiver']).optional(),
   cloudConsent: z.boolean().refine(Boolean, 'Confirm how your saved details are stored.'),
 }).strict();
 
@@ -36,6 +38,8 @@ interface UserRow {
   id: string;
   email: string;
   display_name: string;
+  role: 'patient' | 'caregiver' | null;
+  setup: string;
 }
 
 function setSessionCookie(response: Response, token: string) {
@@ -57,19 +61,19 @@ function clearSessionCookie(response: Response) {
   });
 }
 
-async function createSession(client: Pool | PoolClient, userId: string) {
+async function createSession(client: Pool | PoolClient, userId: string, extension = false) {
   const token = randomBytes(32).toString('base64url');
   const tokenHash = hashSessionToken(token);
-  const expiresAt = new Date(Date.now() + sessionDurationMs);
+  const expiresAt = new Date(Date.now() + (extension ? 120_000 : sessionDurationMs));
   await client.query(
-    'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
-    [tokenHash, userId, expiresAt],
+    'INSERT INTO sessions (token_hash, user_id, expires_at, extension_sync) VALUES ($1, $2, $3, $4)',
+    [tokenHash, userId, expiresAt, extension],
   );
   return token;
 }
 
 function publicUser(user: UserRow) {
-  return { id: user.id, email: user.email, displayName: user.display_name };
+  return { id: user.id, email: user.email, displayName: user.display_name, role: user.role, setup: user.setup };
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -96,10 +100,10 @@ async function register(request: Request, response: Response, mobile: boolean) {
     await client.query('BEGIN');
     const userId = randomUUID();
     const inserted = await client.query<UserRow>(
-      `INSERT INTO users (id, email, display_name, password_hash, cloud_consent_at)
-       VALUES ($1, $2, $3, $4, now())
-       RETURNING id, email, display_name`,
-      [userId, email, parsed.data.displayName, passwordHash],
+      `INSERT INTO users (id, email, display_name, password_hash, cloud_consent_at, setup)
+       VALUES ($1, $2, $3, $4, now(), 'started')
+       RETURNING id, email, display_name, role, setup`,
+      [userId, email, parsed.data.displayName || 'New member', passwordHash],
     );
     const user = inserted.rows[0];
     if (!user) throw new Error('New account could not be loaded.');
@@ -132,7 +136,7 @@ async function register(request: Request, response: Response, mobile: boolean) {
 router.post('/register', authLimiter, asyncHandler(async (request, response) => register(request, response, false)));
 router.post('/mobile/register', authLimiter, asyncHandler(async (request, response) => register(request, response, true)));
 
-async function login(request: Request, response: Response, mobile: boolean) {
+async function login(request: Request, response: Response, mobile: boolean, extension = false) {
   const parsed = loginSchema.safeParse(request.body);
   if (!parsed.success) {
     response.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the information and try again.' });
@@ -145,7 +149,7 @@ async function login(request: Request, response: Response, mobile: boolean) {
   }
 
   const result = await pool.query<UserRow & { password_hash: string }>(
-    'SELECT id, email, display_name, password_hash FROM users WHERE email = $1',
+    'SELECT id, email, display_name, password_hash, role, setup FROM users WHERE email = $1',
     [parsed.data.email.toLowerCase()],
   );
   const user = result.rows[0];
@@ -157,7 +161,11 @@ async function login(request: Request, response: Response, mobile: boolean) {
   }
 
   await pool.query('DELETE FROM sessions WHERE expires_at <= now()');
-  const token = await createSession(pool, user.id);
+  if (extension && (user.role !== 'patient' || user.setup === 'started')) {
+    response.status(403).json({ error: 'Only a patient account can sync the call companion. Sign in with the patient account.' });
+    return;
+  }
+  const token = await createSession(pool, user.id, extension);
   if (mobile) {
     response.json({ user: publicUser(user), token });
   } else {
@@ -166,6 +174,7 @@ async function login(request: Request, response: Response, mobile: boolean) {
   }
 }
 
+router.post('/extension/login', authLimiter, asyncHandler(async (request, response) => login(request, response, true, true)));
 router.post('/login', authLimiter, asyncHandler(async (request, response) => login(request, response, false)));
 router.post('/mobile/login', authLimiter, asyncHandler(async (request, response) => login(request, response, true)));
 

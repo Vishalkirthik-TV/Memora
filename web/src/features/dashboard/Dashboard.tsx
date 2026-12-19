@@ -14,17 +14,19 @@ import Overview from './Overview';
 
 type Theme = 'light' | 'dark';
 type Section = 'overview' | 'people' | 'memories' | 'activities';
-type Modal = { kind: 'person'; person?: Person } | { kind: 'memory'; memory?: Memory } | null;
+type Modal = { kind: 'person'; person?: Person } | { kind: 'memory'; memory?: Memory; personId?: string } | null;
 
 interface DashboardProps {
   user: User;
+  onCircle: () => void;
+  circleName?: string;
   onSignOut: () => Promise<void>;
   onOpenLanding: () => void;
   theme: Theme;
   onToggleTheme: () => void;
 }
 
-export default function Dashboard({ user, onSignOut, onOpenLanding, theme, onToggleTheme }: DashboardProps) {
+export default function Dashboard({ user, onCircle, circleName, onSignOut, onOpenLanding, theme, onToggleTheme }: DashboardProps) {
   const [section, setSection] = useState<Section>('overview');
   const [people, setPeople] = useState<Person[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -41,6 +43,7 @@ export default function Dashboard({ user, onSignOut, onOpenLanding, theme, onTog
       setPeople(peopleResult.people);
       setMemories(memoryResult.memories);
     } catch (loadError) {
+      setPeople([]); setMemories([]);
       setError(getErrorMessage(loadError));
     } finally {
       setLoading(false);
@@ -117,10 +120,10 @@ export default function Dashboard({ user, onSignOut, onOpenLanding, theme, onTog
           <button className={section === 'overview' ? 'selected' : ''} onClick={() => setSection('overview')}>
             <Icon name="home" size={18} /> Overview
           </button>
-          <button className={section === 'people' ? 'selected' : ''} onClick={() => setSection('people')}>
+          <button className={section === 'people' ? 'selected' : ''} onClick={() => { setSection('people'); void reload(); }}>
             <Icon name="people" size={18} /> People <span className="nav-count">{people.length}</span>
           </button>
-          <button className={section === 'memories' ? 'selected' : ''} onClick={() => setSection('memories')}>
+          <button className={section === 'memories' ? 'selected' : ''} onClick={() => { setSection('memories'); void reload(); }}>
             <Icon name="memory" size={18} /> Memories <span className="nav-count">{memories.length}</span>
           </button>
           <button className={section === 'activities' ? 'selected' : ''} onClick={() => setSection('activities')}>
@@ -148,6 +151,9 @@ export default function Dashboard({ user, onSignOut, onOpenLanding, theme, onTog
           <BrandLogo className="mobile-brand" onClick={onOpenLanding} />
           <div className="breadcrumb">{currentLabel}</div>
           <div className="topbar-actions">
+            <button className="theme-toggle cc-toggle" onClick={onCircle} aria-label="Care Circle and profile settings">
+              <Icon name="people" size={18} />{circleName || 'Care Circle'}
+            </button>
             <button className="theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>
               <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} />
               <span>{theme === 'light' ? 'Evening mode' : 'Daylight mode'}</span>
@@ -166,24 +172,26 @@ export default function Dashboard({ user, onSignOut, onOpenLanding, theme, onTog
               totalMemories={memories.length}
               onAddPerson={() => setModal({ kind: 'person' })}
               onAddMemory={() => setModal({ kind: 'memory' })}
-              onOpenPeople={() => setSection('people')}
-              onOpenMemories={() => setSection('memories')}
+              onOpenPeople={() => { setSection('people'); void reload(); }}
+              onOpenMemories={() => { setSection('memories'); void reload(); }}
               onOpenActivities={() => setSection('activities')}
             />
           ) : section === 'people' ? (
             <PeopleSection
+              onRefresh={() => void reload()}
+              onAddMemory={personId => setModal({ kind: 'memory', personId })}
               people={people}
               memories={memories}
               onAdd={() => setModal({ kind: 'person' })}
               onEdit={(person) => setModal({ kind: 'person', person })}
-              onDelete={(person) => void deletePerson(person)}
+              onDelete={user.setup === 'complete' && user.role === 'caregiver' ? undefined : (person) => void deletePerson(person)}
             />
           ) : section === 'memories' ? (
             <MemoriesSection
               memories={memories}
               onAdd={() => setModal({ kind: 'memory' })}
               onEdit={(memory) => setModal({ kind: 'memory', memory })}
-              onDelete={(memory) => void deleteMemory(memory)}
+              onDelete={user.setup === 'complete' && user.role === 'caregiver' ? undefined : (memory) => void deleteMemory(memory)}
             />
           ) : (
             <ActivitiesSection />
@@ -202,7 +210,7 @@ export default function Dashboard({ user, onSignOut, onOpenLanding, theme, onTog
           {modal.kind === 'person' ? (
             <PersonForm initial={modal.person} onSave={(value) => savePerson(value, modal.person)} onClose={() => setModal(null)} />
           ) : (
-            <MemoryForm initial={modal.memory} people={people} onSave={(value) => saveMemory(value, modal.memory)} onClose={() => setModal(null)} />
+            <MemoryForm personId={modal.personId} initial={modal.memory} people={people} onSave={(value) => saveMemory(value, modal.memory)} onClose={() => setModal(null)} />
           )}
         </ModalFrame>
       )}

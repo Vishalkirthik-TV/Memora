@@ -7,11 +7,13 @@ interface PeopleSectionProps {
   people: Person[];
   memories: Memory[];
   onAdd: () => void;
+  onAddMemory: (personId: string) => void;
+  onRefresh: () => void;
   onEdit: (person: Person) => void;
-  onDelete: (person: Person) => void;
+  onDelete?: (person: Person) => void;
 }
 
-export default function PeopleSection({ people, memories, onAdd, onEdit, onDelete }: PeopleSectionProps) {
+export default function PeopleSection({ people, memories, onAdd, onAddMemory, onRefresh, onEdit, onDelete }: PeopleSectionProps) {
   return (
     <div className="page-content list-page">
       <div className="page-title-row">
@@ -20,6 +22,7 @@ export default function PeopleSection({ people, memories, onAdd, onEdit, onDelet
           <h1>Your people</h1>
           <p>A little context can make a familiar face feel even closer.</p>
         </div>
+        <button className="button button-quiet" onClick={onRefresh}>Refresh</button>
         <button className="button button-primary" onClick={onAdd}>
           <Icon name="plus" size={17} /> Add someone
         </button>
@@ -46,16 +49,20 @@ export default function PeopleSection({ people, memories, onAdd, onEdit, onDelet
                   <h2>{person.name}</h2>
                   <span className="relationship-pill">{person.relationship}</span>
                 </div>
-                <div className="card-actions">
+                {person.isMember ? <small>Care Circle</small> : <div className="card-actions">
                   <button className="icon-button" aria-label={`Edit ${person.name}`} onClick={() => onEdit(person)}>
                     <Icon name="edit" size={17} />
                   </button>
-                  <button className="icon-button danger-hover" aria-label={`Remove ${person.name}`} onClick={() => onDelete(person)}>
+                  {onDelete && <button className="icon-button danger-hover" aria-label={`Remove ${person.name}`} onClick={() => onDelete(person)}>
                     <Icon name="trash" size={17} />
-                  </button>
-                </div>
+                  </button>}
+                </div>}
               </div>
+              <p>{person.phone || 'Add a phone number to sync with calls'}</p>
+              {person.birthday && <p>Birthday · {person.birthday}</p>}
+              {person.conversationStarters?.map((cue, i) => <p key={i}>{cue}</p>)}
               <p className="person-context">{person.context || 'A familiar face, held close.'}</p>
+              <button className="button button-quiet" onClick={() => onAddMemory(person.id)}>Add memory</button>
               <div className="person-card-foot">
                 <span>
                   <Icon name="memory" size={15} />

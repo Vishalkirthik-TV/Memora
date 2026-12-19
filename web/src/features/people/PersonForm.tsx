@@ -10,6 +10,7 @@ interface PersonFormProps {
 export default function PersonForm({ initial, onSave, onClose }: PersonFormProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [relationship, setRelationship] = useState(initial?.relationship ?? '');
+  const [phone, setPhone] = useState(initial?.phone ?? '');
   const [context, setContext] = useState(initial?.context ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -19,7 +20,7 @@ export default function PersonForm({ initial, onSave, onClose }: PersonFormProps
     setBusy(true);
     setError('');
     try {
-      await onSave({ name, relationship, context });
+      await onSave({ name, relationship, context, phone });
       onClose();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not save this person.');
@@ -37,6 +38,11 @@ export default function PersonForm({ initial, onSave, onClose }: PersonFormProps
       <label>
         Relationship
         <input value={relationship} onChange={(event) => setRelationship(event.target.value)} placeholder="e.g. Daughter" required maxLength={80} />
+      </label>
+      <label>
+        Phone with country code
+        <input type="tel" autoComplete="off" value={phone} onChange={event => setPhone(event.target.value)}
+          placeholder="+91 98765 43210" required maxLength={48} />
       </label>
       <label>
         A little context <span className="optional">OPTIONAL</span>

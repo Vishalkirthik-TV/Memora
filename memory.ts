@@ -8,6 +8,13 @@ export type Entry = {
   detail: string;
   createdAt: number;
   photo?: string;
+  isMember?: boolean;
+  phone?: string;
+  birthday?: string;
+  conversationStarters?: string[];
+  personId?: string;
+  triggerPhrase?: string;
+  cloudId?: string;
   audio?: string;
   due?: number;
   notificationId?: string;

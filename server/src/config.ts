@@ -53,6 +53,6 @@ export const config = {
   databaseUrl: parsedConfig.data.DATABASE_URL,
   webOrigin: parsedConfig.data.WEB_ORIGIN,
   port: parsedConfig.data.PORT,
-  isProduction: parsedConfig.data.NODE_ENV === 'production',
+  isProduction: parsedConfig.data.NODE_ENV === 'production' || process.env.VERCEL === '1',
   objectStorage,
 };

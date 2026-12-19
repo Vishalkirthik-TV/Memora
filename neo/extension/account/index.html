@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cloud sync · NeoMemory</title>
+  <link rel="stylesheet" href="account.css">
+  <script defer src="account.js"></script>
+</head>
+<body>
+<main>
+  <header><strong>NeoMemory</strong><a href="http://localhost:8080/caregiver/#/people">People ↗</a></header>
+  <section>
+    <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-7l3 3m0-6v6h-6M21 12a9 9 0 0 1-15 7l-3-3m0 6v-6h6"/></svg>
+    <h1>Cloud sync</h1>
+    <form id="login">
+      <p>Sign in as the patient for this sync. Caregiver accounts cannot sync the call companion.</p>
+      <label>Patient email<input type="email" id="email" autocomplete="username" required></label>
+      <label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+      <p>Sync people with phone numbers and their approved memories in both directions. The first sync with data links this directory to the patient account.</p>
+      <p>Matching numbers link profiles. Check shared numbers first. Face data, audio and video stay here.</p>
+      <label class="choice"><input type="checkbox" id="photos"> Exchange photos attached to memories</label>
+      <label class="choice"><input type="checkbox" id="faces"> I have permission to enroll the patient and familiar people locally from their synced photos</label>
+      <button id="sync">Sign in and sync</button>
+    </form>
+    <p role="status" id="status" aria-live="polite"></p>
+  </section>
+</main>
+</body>
+</html>

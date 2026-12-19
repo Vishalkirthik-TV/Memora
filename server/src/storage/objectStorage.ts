@@ -8,7 +8,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from '../config.js';
 
-export type PhotoKind = 'Person' | 'Memory';
+export type PhotoKind = 'Person' | 'Memory' | 'Portrait';
 
 const maximumPhotoSize = 8 * 1024 * 1024;
 const allowedContentTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);

@@ -26,7 +26,6 @@ export default function AuthScreen({
   onToggleTheme,
 }: AuthScreenProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [consent, setConsent] = useState(false);
@@ -49,7 +48,7 @@ export default function AuthScreen({
     try {
       const result = mode === 'login'
         ? await authApi.login(email, password)
-        : await authApi.register(displayName, email, password);
+        : await authApi.register(email, password);
       onAuthenticated(result.user);
     } catch (submitError) {
       setError(getErrorMessage(submitError));
@@ -107,13 +106,12 @@ export default function AuthScreen({
               Create account
             </button>
           </div>
+          {sessionStorage.getItem('neo-invite') && <div className="cc-invite">
+            <strong>Care Circle invitation</strong>
+            <p>Sign in or create a caregiver account to continue.</p>
+            <a className="button button-quiet" href={'memora://join?invite=' + encodeURIComponent(sessionStorage.getItem('neo-invite')!)}>Open in mobile app</a>
+          </div>}
           <form onSubmit={submit} className="auth-form">
-            {mode === 'register' && (
-              <label>
-                Your name
-                <input autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="How should we address you?" required maxLength={80} />
-              </label>
-            )}
             <label>
               Email address
               <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required maxLength={254} />
@@ -125,7 +123,7 @@ export default function AuthScreen({
             {mode === 'register' && (
               <label className="consent-row">
                 <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-                <span>I understand that people and memory details I save here are stored in my account’s cloud database, not only on this device. NeoMemory does not accept call recordings or video.</span>
+                <span>I agree to private cloud storage for my profile photo and details. My Care Circle can see the information I share.</span>
               </label>
             )}
             {error && <p className="form-error" role="alert">{error}</p>}
@@ -134,7 +132,7 @@ export default function AuthScreen({
               <Icon name="arrow" size={17} />
             </button>
           </form>
-          <p className="auth-footnote"><span className="privacy-dot" /> Your details are private to your account.</p>
+          <p className="auth-footnote"><span className="privacy-dot" /> You choose who joins your circle.</p>
         </section>
       </div>
       <footer className="auth-footer"><span>NEOMEMORY</span><span>Small details. Deeper connection.</span></footer>

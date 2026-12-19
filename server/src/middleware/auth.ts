@@ -29,11 +29,13 @@ export const requireAuth: RequestHandler = asyncHandler(async (request, response
     id: string;
     email: string;
     display_name: string;
+    role: 'patient' | 'caregiver' | null;
+    setup: 'started' | 'complete' | 'legacy';
   }>(
-    `SELECT users.id, users.email, users.display_name
+    `SELECT users.id, users.email, users.display_name, users.role, users.setup
      FROM sessions
      JOIN users ON users.id = sessions.user_id
-     WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
+     WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND NOT sessions.extension_sync`,
     [hashSessionToken(token)],
   );
   const user = result.rows[0];
@@ -47,7 +49,28 @@ export const requireAuth: RequestHandler = asyncHandler(async (request, response
   request.authUser = {
     id: user.id,
     email: user.email,
-    displayName: user.display_name,
+    displayName: user.display_name, role: user.role, setup: user.setup,
   };
   next();
+});
+
+// Atomically consume the short-lived grant. A general website/mobile session
+// and a previously used sync grant must both fail, even for the correct account.
+export const requirePatientSync = asyncHandler(async (request, response, next) => {
+  const token = request.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
+  if (token) {
+    const result = await pool.query(
+      `DELETE FROM sessions s USING users u
+       WHERE s.user_id = u.id AND s.token_hash = $1 AND s.expires_at > now()
+         AND s.extension_sync AND u.role = 'patient' AND u.setup <> 'started'
+       RETURNING u.id, u.email, u.display_name AS "displayName"`,
+      [hashSessionToken(token)],
+    );
+    if (result.rows[0]) {
+      request.authUser = result.rows[0];
+      next();
+      return;
+    }
+  }
+  response.status(401).json({ error: 'Sign in as the patient to start a new sync.' });
 });

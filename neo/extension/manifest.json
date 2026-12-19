@@ -19,6 +19,7 @@
   "background": {
     "service_worker": "background.js"
   },
+  "options_page": "account/index.html",
   "side_panel": {
     "default_path": "sidepanel.html"
   },

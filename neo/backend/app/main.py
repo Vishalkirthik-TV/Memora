@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.staticfiles import StaticFiles
 
-from . import api, asr, db, extraction, photos, vision
+from . import api, asr, cloud, db, extraction, photos, vision
 from .asr_test import AsrTest
 from .session import PROCESSING_MODE, Session
 from .embedder import Embedder, InsightFaceEmbedder
@@ -48,7 +48,7 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
     @app.middleware("http")
     async def _no_cache_dashboard(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith("/caregiver"):
+        if request.url.path.startswith(("/caregiver", "/account", "/api/cloud")):
             response.headers["Cache-Control"] = "no-store, max-age=0"
         return response
     app.state.photos_dir = Path(photos_dir) if photos_dir else db.default_photos_dir()
@@ -62,6 +62,8 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
     app.state.today_fn = today_fn or date.today
     app.state.debug = _env_debug() if debug is None else bool(debug)
     app.include_router(api.router)
+    app.include_router(cloud.router)
+    app.mount("/account", StaticFiles(directory=db.REPO_ROOT / "extension" / "account", html=True), name="account")
 
     @app.get("/health")
     def health():
